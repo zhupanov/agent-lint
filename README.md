@@ -99,7 +99,7 @@ Agent Lint ships 294 rules organized into 19 code-prefix categories. A category
 is one rule-code prefix in the registry (for example, `S`, `CX`, or `I`).
 
 | Category | Prefix | Rules | Description |
-|----------|--------|-------|-------------|
+| --- | --- | --- | --- |
 | Manifest | M | 24 | `plugin.json` and `marketplace.json` validation, component path safety |
 | Hooks | H | 26 | `hooks.json` / `settings.json` hook paths and hook object schema |
 | Skills | S | 68 | Skill frontmatter, prompt contracts, execution fields, descriptions, shell fences, security |
@@ -126,7 +126,7 @@ rules, see **[docs/rules.md](docs/rules.md)**.
 ### Lint Modes
 
 | Mode | Trigger | Scope |
-|------|---------|-------|
+| --- | --- | --- |
 | **Basic** | Claude, Cursor, Codex, or MCP configuration is present | Detected platform configuration plus always-mode Claude rules |
 | **Plugin** | `.claude-plugin/` directory exists | All registered rules including manifest, agents, hygiene, MCP, and plugin-only S- and L-rules |
 
@@ -166,7 +166,7 @@ See [Configuration docs](docs/configuration.md) for the full reference.
 ## Documentation
 
 | Document | Description |
-|----------|-------------|
+| --- | --- |
 | [Rules Reference](docs/rules.md) | Complete rule table with codes, names, defaults, and auto-fixable rules |
 | [CLI Reference](docs/cli.md) | Flags, exit codes, `--only`, diagnostic formats, `--autofix`, and utility commands |
 | [JSON Output](docs/json-output.md) | Versioned machine-readable diagnostic schema and examples |

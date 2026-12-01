@@ -56,7 +56,7 @@ codex = false   # disable Codex checks even when Codex files exist
 ## Options
 
 | Key | Type | Description |
-|-----|------|-------------|
+| --- | --- | --- |
 | `suppress` | string array | Rules to suppress completely (no output, no exit code effect) |
 | `error` | string array | Rules to promote to error (overrides default severity) |
 | `warn` | string array | Rules to downgrade to warning (printed, but exit 0) |
@@ -103,7 +103,7 @@ as a reviewer panel assembled from agent and shared prompt files.
 Available caps are:
 
 | Scope | Line cap | Estimated-token cap | Content-token cap |
-|-------|----------|---------------------|-------------------|
+| --- | --- | --- | --- |
 | Configured roots only | `root-max-lines` | `root-max-tokens` | `root-max-content-tokens` |
 | Roots plus transitive mandatory Markdown references | `closure-max-lines` | `closure-max-tokens` | `closure-max-content-tokens` |
 | `conditional-sources` plus their transitive references | `conditional-max-lines` | `conditional-max-tokens` | `conditional-max-content-tokens` |

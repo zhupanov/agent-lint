@@ -8,7 +8,7 @@
 Ranked by relevance to agent/AI config linting (descending); star count is used as a tiebreaker only within equal-relevance tiers.
 
 | # | Repo | Stars | Description | Key Differentiator |
-|---|------|-------|-------------|-------------------|
+| --- | --- | --- | --- | --- |
 | 1 | [agent-sh/agnix](https://github.com/agent-sh/agnix) | 176 | LSP + CLI linter for CLAUDE.md, AGENTS.md, SKILL.md, hooks, MCP. 399 rules. Rust. | Most comprehensive; 9+ AI platforms; IDE plugins; auto-fix |
 | 2 | [alexfazio/plankton](https://github.com/alexfazio/plankton) | 277 | Write-time code quality enforcement for Claude Code via Rust-based linters | Enforcement layer (triggers on file edit), not pure config linter |
 | 3 | [thedaviddias/skill-check](https://github.com/thedaviddias/skill-check) | 66 | Linter for agent skill files | SKILL.md focused |
@@ -43,7 +43,7 @@ Ranked by relevance to agent/AI config linting (descending); star count is used 
 ## Notable Adjacent Tools
 
 | Repo | Stars | Description |
-|------|-------|-------------|
+| --- | --- | --- |
 | [intellectronica/ruler](https://github.com/intellectronica/ruler) | 2,627 | Apply same rules to all coding agents. Config propagation + drift detection. |
 | [open-gitagent/gitagent](https://github.com/open-gitagent/gitagent) | 2,674 | Git-native standard for defining AI agents. Includes `gitagent validate`. |
 | [botingw/rulebook-ai](https://github.com/botingw/rulebook-ai) | 590 | Universal managed template for consistent AI agent rules across 10+ platforms. |

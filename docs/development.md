@@ -7,6 +7,8 @@
   **1.100.1** (`rust-version` in `Cargo.toml`); the pinned toolchain is
   the same release, so CI builds at the MSRV.
 - [pre-commit](https://pre-commit.com/) for local linters
+- [Node.js](https://nodejs.org/) ^22.22.2 or >=24.15.0 (the markdownlint
+  hook installs its npm dependencies with the system Node)
 - `jq` (used by the JSON lint hook)
 
 ## Setup
@@ -20,7 +22,7 @@ make setup   # runs: pre-commit install
 ## Makefile Targets
 
 | Target | Command | Description |
-|--------|---------|-------------|
+| --- | --- | --- |
 | `make lint` | `pre-commit run --all-files` | Explicit full-repository pre-commit check |
 | `make rust-check` | `bash scripts/rust-check.sh` | Run changed-target Rust Clippy validation |
 | `make fmt` | `cargo fmt -- --check` | Check Rust formatting |

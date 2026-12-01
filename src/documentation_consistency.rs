@@ -108,6 +108,21 @@ fn registry_prefix_counts() -> BTreeMap<String, usize> {
     counts
 }
 
+/// Reports whether `line` is a GFM table delimiter row, in any cell spacing
+/// (`|---|:--:|` or `| --- | :-: |`).
+fn is_table_delimiter_row(line: &str) -> bool {
+    let trimmed = line.trim();
+    if !trimmed.starts_with('|') {
+        return false;
+    }
+    trimmed.trim_matches('|').split('|').all(|cell| {
+        let cell = cell.trim();
+        let dashes = cell.strip_prefix(':').unwrap_or(cell);
+        let dashes = dashes.strip_suffix(':').unwrap_or(dashes);
+        !dashes.is_empty() && dashes.bytes().all(|byte| byte == b'-')
+    })
+}
+
 fn readme_prefix_counts(readme: &str) -> Result<BTreeMap<String, usize>, String> {
     let mut in_table = false;
     let mut counts = BTreeMap::new();
@@ -117,7 +132,7 @@ fn readme_prefix_counts(readme: &str) -> Result<BTreeMap<String, usize>, String>
             in_table = true;
             continue;
         }
-        if !in_table || line.starts_with("|---") {
+        if !in_table || is_table_delimiter_row(line) {
             continue;
         }
         if !line.starts_with('|') {
@@ -240,7 +255,7 @@ fn validate_autofix_documentation(rules_documentation: &str) -> Result<(), Strin
             in_table = true;
             continue;
         }
-        if !in_table || line.starts_with("|---") {
+        if !in_table || is_table_delimiter_row(line) {
             continue;
         }
         if !line.starts_with('|') {
@@ -325,7 +340,7 @@ fn documented_rule_rows(documentation: &str) -> Result<HashMap<String, Documente
             in_table = true;
             continue;
         }
-        if !in_table || line.starts_with("|---") {
+        if !in_table || is_table_delimiter_row(line) {
             continue;
         }
         if !line.starts_with('|') {
@@ -590,6 +605,30 @@ fn validate_release_examples(
         return Err("no release examples were checked".to_owned());
     }
     Ok(())
+}
+
+#[test]
+fn table_delimiter_rows_are_recognised_in_any_spacing() {
+    for row in [
+        "|---|---|",
+        "| --- | --- |",
+        "|:--|--:|:-:|",
+        "  | :---: | --- |  ",
+    ] {
+        assert!(is_table_delimiter_row(row), "{row:?} is a delimiter row");
+    }
+    for row in [
+        "| M001 | name |",
+        "| --- | text |",
+        "|  | --- |",
+        "--- | ---",
+        "",
+    ] {
+        assert!(
+            !is_table_delimiter_row(row),
+            "{row:?} is not a delimiter row"
+        );
+    }
 }
 
 #[test]
