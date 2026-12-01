@@ -661,21 +661,19 @@ pub fn validate_marketplace_enriched(ctx: &LintContext, diag: &mut DiagnosticCol
 
     // Field order: owner.email, then plugins[i].category by ascending index.
     match val.get("owner") {
-        Some(owner) if owner.is_object() => {
-            if owner.get("email").is_none() {
-                diag.report_at_with(
-                    LintRule::MarketplaceEnrichedMissing,
-                    f,
-                    &format!("{f} missing usable enrichment field: owner.email"),
-                    metadata_at(
-                        source,
-                        &[Seg::Key("owner")],
-                        "owner.email",
-                        "add owner.email as a string contact address",
-                        false,
-                    ),
-                );
-            }
+        Some(owner) if owner.is_object() && owner.get("email").is_none() => {
+            diag.report_at_with(
+                LintRule::MarketplaceEnrichedMissing,
+                f,
+                &format!("{f} missing usable enrichment field: owner.email"),
+                metadata_at(
+                    source,
+                    &[Seg::Key("owner")],
+                    "owner.email",
+                    "add owner.email as a string contact address",
+                    false,
+                ),
+            );
         }
         // Absent or non-object owner is exclusively M007 structural territory.
         _ => {}

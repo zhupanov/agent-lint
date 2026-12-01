@@ -2,7 +2,7 @@
 name = "agent-lint"
 version = "4.0.7"
 edition = "2024"
-rust-version = "1.93.1"
+rust-version = "1.100.1"
 license = "MIT"
 description = "Configuration linter for Claude Code"
 

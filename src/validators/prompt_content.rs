@@ -1493,13 +1493,9 @@ fn clause_starts_with_directive(lower: &str, directive_verbs: &[&str]) -> bool {
     {
         words.next();
     }
-    if words
+    words
         .peek()
         .is_some_and(|word| directive_verbs.contains(word))
-    {
-        return true;
-    }
-    false
 }
 
 fn directive_targets_non_response_artifact(lower: &str, directive_verbs: &[&str]) -> bool {

@@ -177,11 +177,7 @@ fn is_description_vague(desc: &str) -> bool {
     use std::collections::HashSet;
     let distinct_meaningful: HashSet<&str> =
         tokens.iter().filter(|t| !is_filler(t)).copied().collect();
-    if distinct_meaningful.len() < 3 {
-        return true;
-    }
-
-    false
+    distinct_meaningful.len() < 3
 }
 
 pub(super) fn check_description_quality(

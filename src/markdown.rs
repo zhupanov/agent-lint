@@ -1292,7 +1292,10 @@ mod tests {
                 " ".repeat(4)
             )
         );
-        assert_eq!(prose.masked_inline_code_columns, [11..=16]);
+        assert_eq!(
+            prose.masked_inline_code_columns,
+            [RangeInclusive::new(11, 16)]
+        );
         assert_eq!(
             doc.structural_prose()[0].text,
             format!(
@@ -1317,7 +1320,10 @@ mod tests {
         );
         assert_eq!(
             prose[1].masked_inline_code_columns,
-            [prefix.chars().count() + 1..=prefix.chars().count() + literal.len()]
+            [RangeInclusive::new(
+                prefix.chars().count() + 1,
+                prefix.chars().count() + literal.len()
+            )]
         );
         assert_eq!(prose[2].text, "</brief>");
         // The structural recovery does not widen ordinary Markdown facts.
@@ -1350,7 +1356,10 @@ mod tests {
             );
             assert_eq!(
                 prose[2].masked_inline_code_columns,
-                [prefix.chars().count() + 1..=prefix.chars().count() + first_line_code.len()]
+                [RangeInclusive::new(
+                    prefix.chars().count() + 1,
+                    prefix.chars().count() + first_line_code.len()
+                )]
             );
             assert_eq!(prose[3].line, 4);
             assert_eq!(
@@ -1359,7 +1368,7 @@ mod tests {
             );
             assert_eq!(
                 prose[3].masked_inline_code_columns,
-                [1..=second_line_code.len()]
+                [RangeInclusive::new(1, second_line_code.len())]
             );
             assert_eq!(prose[4].text, "</brief>");
             // Recovery remains confined to the structural view.

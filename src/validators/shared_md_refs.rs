@@ -60,13 +60,9 @@ struct MatchedRef {
 
 fn match_shared_md_ref(content: &str, start: usize, shared_prefix: &str) -> Option<MatchedRef> {
     let rest = &content[start..];
-    let after_var = if let Some(stripped) = rest.strip_prefix("${CLAUDE_PLUGIN_ROOT}/") {
-        stripped
-    } else if let Some(stripped) = rest.strip_prefix("$CLAUDE_PLUGIN_ROOT/") {
-        stripped
-    } else {
-        return None;
-    };
+    let after_var = rest
+        .strip_prefix("${CLAUDE_PLUGIN_ROOT}/")
+        .or_else(|| rest.strip_prefix("$CLAUDE_PLUGIN_ROOT/"))?;
     let var_len = rest.len() - after_var.len();
     if !after_var.starts_with(shared_prefix) {
         return None;

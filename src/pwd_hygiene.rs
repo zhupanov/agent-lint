@@ -100,7 +100,7 @@ pub(crate) fn find_path_issues(content: &str) -> Vec<PathIssue> {
         });
     }
 
-    issues.sort_by(|left, right| left.range.start.cmp(&right.range.start));
+    issues.sort_by_key(|issue| issue.range.start);
     issues.dedup_by(|left, right| left.range == right.range);
     issues
 }
@@ -119,7 +119,7 @@ pub(crate) fn replace_bundled_asset_prefixes(content: &str) -> Option<String> {
         return None;
     }
 
-    replacements.sort_by(|left, right| right.start.cmp(&left.start));
+    replacements.sort_by_key(|range| std::cmp::Reverse(range.start));
     let mut fixed = content.to_string();
     for range in replacements {
         fixed.replace_range(range, "${CLAUDE_PLUGIN_ROOT}/");
@@ -159,13 +159,11 @@ fn in_url(urls: &[Range<usize>], offset: usize) -> bool {
 }
 
 fn bundled_asset_reference(reference: &str) -> Option<usize> {
-    let prefix = if let Some(remainder) = reference.strip_prefix("$PWD/") {
-        ("$PWD/".len(), remainder)
-    } else if let Some(remainder) = reference.strip_prefix("${PWD}/") {
-        ("${PWD}/".len(), remainder)
-    } else {
-        return None;
-    };
+    let prefix = ["$PWD/", "${PWD}/"].into_iter().find_map(|marker| {
+        reference
+            .strip_prefix(marker)
+            .map(|remainder| (marker.len(), remainder))
+    })?;
 
     let normalized = normalize_relative_path(prefix.1)?;
     let first_component = normalized.components().next()?.as_os_str().to_str()?;
