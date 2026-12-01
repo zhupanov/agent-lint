@@ -10,11 +10,12 @@ the upgrade. Prefer raising the floor over pinning the dependency to an older
 release, and treat "the upgrade wants a newer compiler" as a reason to move the
 floor rather than a reason to stop.
 
-The declared minimum is a floor this repository does not otherwise exercise.
-`rust-toolchain.toml` pins the toolchain every CI job builds with, no job builds
-at the declared minimum, and this crate ships as a binary with no library
-consumers. Holding a crate back to protect that floor trades a real upgrade for
-a promise nothing verifies.
+The declared minimum protects no downstream consumer: this crate ships as a
+binary with no library consumers. `rust-toolchain.toml` pins the toolchain every
+CI job builds with, and that pin currently equals the declared minimum, so CI
+builds at the floor. If a raise takes the floor above the pin, Cargo refuses to
+build with the pinned toolchain, so raise the pin in the same commit. Holding a
+crate back to protect the floor trades a real upgrade for no consumer benefit.
 
 Raise the floor and the prose that states it in one commit. The minimum appears
 in `Cargo.toml`, `README.md`, `docs/development.md`, and `docs/yaml.md`. A stale

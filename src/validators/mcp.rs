@@ -1568,11 +1568,9 @@ fn powershell_command_flag(arg: &str) -> Option<PowerShellFlag> {
 
 fn decode_powershell_encoded(payload: &str) -> Option<String> {
     let bytes = decode_base64_std(payload.trim())?;
-    if bytes.len() >= 2 && bytes.len() % 2 == 0 {
-        let utf16: Vec<u16> = bytes
-            .chunks_exact(2)
-            .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
-            .collect();
+    if bytes.len() >= 2 && bytes.len().is_multiple_of(2) {
+        let (pairs, _) = bytes.as_chunks::<2>();
+        let utf16: Vec<u16> = pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
         if let Ok(decoded) = String::from_utf16(&utf16) {
             return Some(decoded);
         }
@@ -1600,7 +1598,8 @@ fn decode_base64_std(input: &str) -> Option<Vec<u8>> {
         return None;
     }
     let mut output = Vec::with_capacity(filtered.len() / 4 * 3);
-    for chunk in filtered.chunks_exact(4) {
+    let (quads, _) = filtered.as_chunks::<4>();
+    for chunk in quads {
         let padding = chunk.iter().rev().take_while(|&&byte| byte == b'=').count();
         if padding > 2 {
             return None;
