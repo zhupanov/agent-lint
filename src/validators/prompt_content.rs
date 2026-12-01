@@ -10,7 +10,6 @@ use crate::live_instructions::{
 };
 use crate::markdown::{MarkdownDocument, MarkdownHeading};
 use crate::rules::LintRule;
-use crate::traversal;
 use crate::validators::common::{
     NEVER_INVENT_PROHIBITION, bound_or_fallback_ranges, has_bound_or_fallback,
     normalize_emphasis_for_gates, sentence_ranges,
@@ -701,14 +700,7 @@ pub(crate) fn validate_claude_md_with_prompt_pass(
     exclude: &ExcludeSet,
     prompt_pass: &mut PromptContentPass,
 ) {
-    for entry in traversal::recursive_files(Path::new("."), Path::new("."), Some(exclude)).entries {
-        if entry
-            .path
-            .file_name()
-            .is_none_or(|name| name != "CLAUDE.md")
-        {
-            continue;
-        }
+    for entry in crate::platforms::claude_md_candidates(exclude) {
         let path = entry.display;
         let Ok(claude) = fs::read_to_string(&entry.path) else {
             continue;

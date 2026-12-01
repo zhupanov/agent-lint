@@ -124,7 +124,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["repository-root", "legacy-configuration", "unused-override", "setup", "configuration", "usage"]
+          "enum": ["repository-root", "nested-configuration", "legacy-configuration", "unused-override", "setup", "configuration", "usage"]
         },
         "severity": { "type": "string", "enum": ["warning", "error"] },
         "message": { "type": "string", "minLength": 1 }

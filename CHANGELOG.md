@@ -42,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A `CLAUDE.md` below the root now selects Basic mode on its own, as a nested
+  `AGENTS.md` already did, so a monorepo whose agent files all live in one
+  project directory is linted instead of printing "Nothing to lint" and
+  exiting 0. Detection and CLAUDE.md prompt validation share one inventory
+  (#685).
+- A run that finds nothing to lint now warns and names any `.claude/`,
+  `.codex/`, or `.cursor/` directory below the root, which it reads only from
+  the root (`nested-configuration` notice in JSON output) (#685).
 - X001 no longer leaks the parser's YAML-relative `at line N, column M` beside
   the diagnostic's own file-relative line. noyalib 0.0.60 added duplicate-key
   and key-collision errors whose `Display` ends with a colon-less trailing
@@ -241,6 +249,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A `PATH` below the Git top level is now the analysis root itself, with its
+  own `.claude/`, `agent-lint.toml`, and root-relative output paths, instead of
+  being widened to the Git top level. Running from a subdirectory with no
+  `PATH` lints that subdirectory. Git ignore rules still apply below the top
+  (#685).
 - M001 no longer fires for marketplace-only repositories (a repo with
   `.claude-plugin/marketplace.json` needs no `plugin.json`).
 - M004 accepts full Semantic Versioning 2.0.0 (pre-release and build metadata)

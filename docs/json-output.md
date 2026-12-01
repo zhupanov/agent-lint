@@ -47,10 +47,11 @@ commands retain their existing line-oriented and JSON output contracts.
   contains its canonical rule code and name, resolved severity, message, and
   optional structured path, location, evidence, and suggestion.
 - `notices` contains non-rule conditions such as unused configuration
-  overrides, repository-root fallback warnings, and setup/configuration/usage
-  errors. Notice kinds are `repository-root`, `legacy-configuration`,
-  `unused-override`, `setup`, `configuration`, and `usage`. Notices do not
-  pretend to be lint rules.
+  overrides, repository-root fallback warnings, nested agent configuration
+  that a run with nothing to lint left unread, and setup/configuration/usage
+  errors. Notice kinds are `repository-root`, `nested-configuration`,
+  `legacy-configuration`, `unused-override`, `setup`, `configuration`, and
+  `usage`. Notices do not pretend to be lint rules.
 
 Locations use one-based lines and Unicode-scalar columns. Range starts are
 inclusive and ends are exclusive. Unknown paths, locations, columns,

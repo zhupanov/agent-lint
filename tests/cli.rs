@@ -10130,3 +10130,175 @@ fn equivalent_repository_creation_orders_have_identical_reports() {
         .collect();
     assert!(subjects.len() >= 2, "{subjects:?}: {report}");
 }
+
+/// The #685 layout: every agent file lives in one project directory below a
+/// Git top level that holds none.
+fn write_nested_project(top: &std::path::Path) {
+    init_git(top);
+    for (path, content) in [
+        ("sub/CLAUDE.md", "# Agents\n\nNever push to main.\n"),
+        ("sub/pkg/CLAUDE.md", "# Agents\n\nNever push to main.\n"),
+        (
+            "sub/.claude/skills/demo/SKILL.md",
+            "---\nname: wrong\ndescription: A skill. Use when testing.\n---\nbody\n",
+        ),
+    ] {
+        let path = top.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+}
+
+fn diagnostic_pairs(report: &Value) -> Vec<(String, String)> {
+    let mut pairs: Vec<(String, String)> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|diagnostic| {
+            (
+                diagnostic["code"].as_str().unwrap().to_string(),
+                diagnostic["subject_path"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+            )
+        })
+        .collect();
+    pairs.sort();
+    pairs
+}
+
+#[test]
+fn nested_claude_md_is_linted_from_a_git_top_that_holds_no_agent_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    write_nested_project(tmp.path());
+
+    let report = json(&run_in(tmp.path(), &["--format", "json", "."]));
+    assert_eq!(report["status"], "errors", "{report}");
+    assert_eq!(
+        diagnostic_pairs(&report),
+        [
+            ("Q002".to_string(), "sub/CLAUDE.md".to_string()),
+            ("Q002".to_string(), "sub/pkg/CLAUDE.md".to_string()),
+        ]
+    );
+
+    let text = run_in(tmp.path(), &["."]);
+    assert_eq!(text.status.code(), Some(1));
+    assert!(!String::from_utf8_lossy(&text.stdout).contains("Nothing to lint"));
+    assert!(stderr(&text).contains("error[Q002/prompt-negative-only]: sub/pkg/CLAUDE.md:3"));
+}
+
+#[test]
+fn a_path_below_the_git_top_is_linted_as_a_root_of_its_own() {
+    let tmp = tempfile::tempdir().unwrap();
+    write_nested_project(tmp.path());
+    let expected = [
+        ("Q002".to_string(), "CLAUDE.md".to_string()),
+        ("Q002".to_string(), "pkg/CLAUDE.md".to_string()),
+        (
+            "S006".to_string(),
+            ".claude/skills/demo/SKILL.md".to_string(),
+        ),
+    ];
+
+    for (cwd, target) in [
+        (tmp.path().to_path_buf(), "sub"),
+        (tmp.path().join("sub"), "."),
+    ] {
+        let report = json(&run_in(&cwd, &["--format", "json", target]));
+        assert_eq!(diagnostic_pairs(&report), expected, "{target}: {report}");
+        assert!(
+            report["notices"].as_array().unwrap().is_empty(),
+            "a Git subdirectory is not a fallback root: {report}"
+        );
+    }
+
+    // The subdirectory's own agent-lint.toml governs the run.
+    std::fs::write(
+        tmp.path().join("sub/agent-lint.toml"),
+        "[lint]\n[[lint.overrides]]\nfiles = [\"pkg/CLAUDE.md\"]\nsuppress = [\"Q002\"]\n",
+    )
+    .unwrap();
+    let report = json(&run_in(tmp.path(), &["--format", "json", "sub"]));
+    assert_eq!(
+        diagnostic_pairs(&report),
+        [expected[0].clone(), expected[2].clone()],
+        "{report}"
+    );
+}
+
+#[test]
+fn a_subdirectory_root_still_honors_git_ignore_rules() {
+    let tmp = tempfile::tempdir().unwrap();
+    write_nested_project(tmp.path());
+    std::fs::write(tmp.path().join(".gitignore"), "sub/generated/\n").unwrap();
+    let ignored = tmp.path().join("sub/generated/CLAUDE.md");
+    std::fs::create_dir_all(ignored.parent().unwrap()).unwrap();
+    std::fs::write(&ignored, "# Agents\n\nNever push to main.\n").unwrap();
+
+    for (cwd, target, ignored_subject) in [
+        (tmp.path(), ".", "sub/generated/CLAUDE.md"),
+        (tmp.path(), "sub", "generated/CLAUDE.md"),
+    ] {
+        let report = json(&run_in(cwd, &["--format", "json", target]));
+        assert!(
+            !diagnostic_pairs(&report)
+                .iter()
+                .any(|(_, subject)| subject == ignored_subject),
+            "{target}: {report}"
+        );
+    }
+}
+
+#[test]
+fn nothing_to_lint_warns_about_nested_configuration_it_left_unread() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_git(tmp.path());
+    for dir in ["sub/.claude/skills/demo", "tools/.codex"] {
+        std::fs::create_dir_all(tmp.path().join(dir)).unwrap();
+    }
+    std::fs::write(
+        tmp.path().join("sub/.claude/skills/demo/SKILL.md"),
+        "---\nname: wrong\ndescription: A skill. Use when testing.\n---\nbody\n",
+    )
+    .unwrap();
+
+    let text = run_in(tmp.path(), &["."]);
+    assert_eq!(text.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&text.stdout).contains("Nothing to lint"));
+    assert!(
+        stderr(&text).contains(
+            "warning: agent configuration below the root was not linted: sub/.claude, tools/.codex;"
+        ),
+        "{}",
+        stderr(&text)
+    );
+
+    let report = json(&run_in(tmp.path(), &["--format", "json", "."]));
+    assert_eq!(report["status"], "warnings", "{report}");
+    assert_eq!(report["notices"][0]["kind"], "nested-configuration");
+    assert_eq!(report["notices"][0]["severity"], "warning");
+
+    // A configuration file reaches the second no-work exit; its exclusions
+    // decide which nested directories are reported.
+    std::fs::write(
+        tmp.path().join("agent-lint.toml"),
+        "[lint]\nexclude = [\"tools/**\"]\n",
+    )
+    .unwrap();
+    let text = run_in(tmp.path(), &["."]);
+    assert_eq!(text.status.code(), Some(0));
+    assert!(
+        stderr(&text).contains("not linted: sub/.claude;"),
+        "{}",
+        stderr(&text)
+    );
+
+    // An empty repository stays silent.
+    let empty = tempfile::tempdir().unwrap();
+    init_git(empty.path());
+    let text = run_in(empty.path(), &["."]);
+    assert_eq!(text.status.code(), Some(0));
+    assert!(stderr(&text).is_empty(), "{}", stderr(&text));
+}

@@ -33,7 +33,7 @@ impl DetectedSurfaces {
         Self {
             cursor: cursor_surface_exists(exclude),
             codex: codex_surface_exists(exclude),
-            claude_md: is_included_file("CLAUDE.md", exclude),
+            claude_md: !claude_md_candidates(exclude).is_empty(),
             agents_md: agents_md_surface_exists(exclude),
             agent_skills: agent_skills_surface_exists(exclude),
         }
@@ -238,6 +238,56 @@ pub(crate) fn codex_plugin_manifests(exclude: &ExcludeSet) -> Vec<CodexPluginMan
     manifests
 }
 
+/// Return every included `CLAUDE.md` anywhere in the repository.
+///
+/// Claude Code loads `CLAUDE.md` from the project directory and from any
+/// subdirectory it reads, so a nested file is a live instruction surface
+/// whether or not the root holds one. This is the single inventory consumed by
+/// platform detection and by CLAUDE.md prompt validation, so a file that
+/// activates linting is the file that validation receives.
+pub(crate) fn claude_md_candidates(exclude: &ExcludeSet) -> Vec<traversal::WalkEntry> {
+    traversal::recursive_files(Path::new("."), Path::new("."), Some(exclude))
+        .entries
+        .into_iter()
+        .filter(|entry| {
+            entry
+                .path
+                .file_name()
+                .is_some_and(|name| name == "CLAUDE.md")
+        })
+        .collect()
+}
+
+/// Directory names that hold one platform's agent configuration and that
+/// agent-lint reads only at the analysis root.
+const ROOT_ONLY_CONFIG_DIRS: &[&str] = &[".claude", ".codex", ".cursor"];
+
+/// Return the included agent configuration directories below the analysis
+/// root (`.claude/`, `.codex/`, `.cursor/` other than the root's own).
+///
+/// Their contents are linted only when that directory's parent is the root,
+/// so a run that finds nothing else to lint reports them instead of passing
+/// silently. Display paths are repository-relative and sorted.
+pub(crate) fn nested_config_dirs(exclude: &ExcludeSet) -> Vec<String> {
+    traversal::entries(
+        Path::new("."),
+        Path::new("."),
+        traversal::WalkDepth::Recursive,
+        traversal::EntryKind::Directories,
+        Some(exclude),
+    )
+    .entries
+    .into_iter()
+    .filter(|entry| {
+        entry
+            .display
+            .rsplit_once('/')
+            .is_some_and(|(_, name)| ROOT_ONLY_CONFIG_DIRS.contains(&name))
+    })
+    .map(|entry| entry.display)
+    .collect()
+}
+
 fn agents_md_surface_exists(exclude: &ExcludeSet) -> bool {
     has_matching_file(".", exclude, |path| {
         path.file_name().and_then(|name| name.to_str()) == Some("AGENTS.md")
@@ -307,6 +357,15 @@ mod tests {
                 false,
             ),
             ("CLAUDE.md", false, false, true, false, false),
+            ("project/CLAUDE.md", false, false, true, false, false),
+            (
+                "project/packages/api/CLAUDE.md",
+                false,
+                false,
+                true,
+                false,
+                false,
+            ),
             ("AGENTS.md", false, false, false, true, false),
             ("nested/AGENTS.md", false, false, false, true, false),
             ("AGENTS.override.md", false, true, false, false, false),
@@ -341,6 +400,70 @@ mod tests {
                 path.display()
             );
         }
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn claude_md_inventory_is_recursive_sorted_and_exclusion_aware() {
+        let _guard = CwdGuard::new();
+        let tmp = tempfile::tempdir().unwrap();
+        std::env::set_current_dir(tmp.path()).unwrap();
+        for path in [
+            "project/packages/web/CLAUDE.md",
+            "project/CLAUDE.md",
+            "project/packages/api/CLAUDE.md",
+            "project/docs/NOT-CLAUDE.md",
+            "node_modules/pkg/CLAUDE.md",
+        ] {
+            let path = Path::new(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "# Agents\n").unwrap();
+        }
+        let exclude = ExcludeSet::new(&["project/packages/web/**".into()]).unwrap();
+
+        assert_eq!(
+            claude_md_candidates(&exclude)
+                .iter()
+                .map(|entry| entry.display.as_str())
+                .collect::<Vec<_>>(),
+            ["project/CLAUDE.md", "project/packages/api/CLAUDE.md"]
+        );
+        assert!(DetectedSurfaces::discover(&exclude).claude_md);
+
+        let exclude_all = ExcludeSet::new(&["project/**".into()]).unwrap();
+        assert!(claude_md_candidates(&exclude_all).is_empty());
+        assert!(!DetectedSurfaces::discover(&exclude_all).claude_md);
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn nested_config_dirs_lists_only_directories_below_the_root() {
+        let _guard = CwdGuard::new();
+        let tmp = tempfile::tempdir().unwrap();
+        std::env::set_current_dir(tmp.path()).unwrap();
+        for dir in [
+            ".claude/skills",
+            ".codex",
+            "project/.claude/skills/demo",
+            "project/packages/api/.cursor/hooks",
+            "tools/.codex",
+            "excluded/.claude",
+            "node_modules/pkg/.claude",
+            "project/not.claude",
+        ] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write("project/.claude-file", "").unwrap();
+        let exclude = ExcludeSet::new(&["excluded/**".into()]).unwrap();
+
+        assert_eq!(
+            nested_config_dirs(&exclude),
+            [
+                "project/.claude",
+                "project/packages/api/.cursor",
+                "tools/.codex",
+            ]
+        );
     }
 
     #[test]
