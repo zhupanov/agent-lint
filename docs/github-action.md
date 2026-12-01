@@ -3,7 +3,7 @@
 ## Inputs
 
 | Input | Description | Default |
-|-------|-------------|---------|
+| --- | --- | --- |
 | `version` | Version of agent-lint (e.g., `version: "4.0.9"`) | Latest release |
 | `path` | Path to the repository to lint | `"."` |
 | `github-token` | GitHub token for resolving latest version | `""` (see below) |

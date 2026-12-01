@@ -31,7 +31,7 @@ JSON output).
 ## Flags
 
 | Flag | Description |
-|------|-------------|
+| --- | --- |
 | `--help`, `-h` | Print help message |
 | `--version`, `-V` | Print version information |
 | `--list-scripts` | List discovered script paths and exit |
@@ -45,7 +45,7 @@ JSON output).
 ## Exit Codes
 
 | Code | Meaning |
-|------|---------|
+| --- | --- |
 | `0` | Success (no errors, or only warnings) |
 | `1` | Lint errors found |
 | `2` | Invalid arguments or setup error (unresolvable path, bad config, etc.) |

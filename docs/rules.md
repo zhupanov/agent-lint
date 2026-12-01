@@ -38,7 +38,7 @@ run only when their platform is auto-detected or force-enabled in
 ## Manifest Rules (M)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | M001 | `plugin-json-missing` | `.claude-plugin/plugin.json` is missing when no marketplace manifest file is present. Claude Code permits an omitted plugin manifest, so requiring at least one manifest file is an agent-lint convention. | Plugin | error |
 | M002 | `plugin-json-invalid` | `plugin.json` is not valid JSON or its root is not an object. A non-object root produces one M002 error without downstream manifest-field cascades. | Plugin | error |
 | M003 | `plugin-field-missing` | `plugin.json` has an unusable required `name`: absent, non-string, empty/blank, or containing Unicode whitespace. | Plugin | error |
@@ -110,7 +110,7 @@ keyword text), and a concrete suggestion. Neither rule has an autofix.
 ## Hooks Rules (H)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | H001 | `hooks-json-missing` | A hook-config file declared by `plugin.json` cannot be found. Hook configuration is optional upstream; the conventional `hooks/hooks.json` is validated only when present. | Plugin | error |
 | H002 | `hooks-json-invalid` | A discovered plugin hook-config file is not valid JSON | Plugin | error |
 | H003 | `hooks-key-missing` | A file-backed hook config has no top-level `hooks` key | Plugin | error |
@@ -190,7 +190,7 @@ H008--H026 codes with a `… frontmatter` path label.
 ## Markdown Structure Rules (X)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | X001 | `frontmatter-yaml-invalid` | Skill/agent frontmatter does not parse as valid YAML | Always | error |
 | X002 | `unclosed-code-fence` | Unclosed code fence in SKILL.md, agent `.md`, or CLAUDE.md | Always | error |
 | X003 | `xml-tag-unclosed` | Unclosed XML tag in markdown body (fence/inline-code aware) | Always | warn |
@@ -217,7 +217,7 @@ an HTML block. Tags outside those spans retain their original source locations.
 ### Structure and Frontmatter (S002--S008)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | S002 | `skill-md-missing` | A conventional or manifest-declared skill directory entry is missing `SKILL.md` | Plugin | error |
 | S003 | `no-exported-skills` | A present conventional `skills/` tree exports no skills through `skills/`, manifest-declared skill roots, commands, or the root fallback | Plugin | error |
 | S004 | `frontmatter-malformed` | `SKILL.md` has malformed frontmatter (must start/end with `---`) | Always | error |
@@ -237,7 +237,7 @@ ordinary private skill.
 ### Name Validation (S009--S011, S033)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | S009 | `name-too-long` | Skill name exceeds 64 characters | All skill surfaces | error |
 | S010 | `name-invalid-chars` | Skill name contains characters outside `[a-z0-9-]` | All skill surfaces | error |
 | S011 | `name-bad-hyphens` | Skill name starts/ends with hyphen or has consecutive hyphens | All skill surfaces | error |
@@ -246,7 +246,7 @@ ordinary private skill.
 ### Description Validation (S014--S018, S034, S050, S074)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | S014 | `desc-too-long` | Skill description exceeds 1024 characters | All skill surfaces | error |
 | S015 | `desc-truncated` | Combined canonical `description` and `when_to_use` exceed the configurable per-entry listing cap (1536 by default); Claude Code can also truncate below this cap when its separate global listing budget overflows, which S015 does not model | Always | warn |
 | S016 | `desc-uses-person` | Skill description uses first/second person | Plugin | warn |
@@ -265,7 +265,7 @@ spec limit as an error, while S015 owns the larger listing cap as a warning.
 ### Body Content (S019--S022, S037--S038, S041, S046--S047, S051--S053, S055--S057)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | S019 | `body-too-long` | `SKILL.md` body exceeds 500 lines | Always | suppressed |
 | S020 | `body-empty` | `SKILL.md` has no content after frontmatter | Always | error |
 | S021 | `consecutive-bash` | Consecutive bash code blocks, including reference-file blocks separated by short breadcrumbs/comments, that could be combined | Always | warn |
@@ -285,7 +285,7 @@ spec limit as an error, while S015 owns the larger listing cap as a warning.
 ### Prompt and Invocation Contracts (S058--S062)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | S058 | `skill-invoke-missing` | An active SKILL.md whose tokenized `allowed-tools` includes `Skill` lacks an operative Skill-tool invocation step in eligible normalized prose, or uses ambiguous `Invoke /name` prose | Always | error |
 | S059 | `skill-flag-mismatch` | A flag in a fenced shipped-script invocation is not accepted by that script; forwarding scripts are skipped. For Python argparse dispatchers, literal repository-local imports and `add_parser` registrations are followed statically so flags stay scoped to their selected subcommand; dynamic dispatch is not trusted. Use `lint-skill-md-flag-signature: ok <reason>` on the logical command line only for reviewed exceptions. Recognized invocation roots are `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PROJECT_DIR}`, `$CLAUDE_PLUGIN_ROOT`, `$CLAUDE_PROJECT_DIR`, and `$PWD`; skill-local `scripts/...` paths take precedence over repository-root paths. | Always | error |
 | S060 | `awk-field-ref` | Awk positional fields such as `$0` or `$1` appear inside a `SKILL.md` shell fence. Use `lint-skill-awk-field-ref: ok <reason>` on the same logical command line for reviewed exceptions (reason required). | Always | error |
@@ -304,7 +304,7 @@ values — every frontmatter field except the free-prose `description`,
 `compatibility`, and `when_to_use` fields and `metadata` values.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | S023 | `bool-field-invalid` | Boolean fields (`user-invocable`, `disable-model-invocation`) must be `true`/`false` | Always | error |
 | S024 | `context-field-invalid` | `context` field must be `fork` (if present) | Always | error |
 | S025 | `effort-field-invalid` | `effort` field must be `low`/`medium`/`high`/`xhigh`/`max` (if present) | Always | error |
@@ -322,7 +322,7 @@ values — every frontmatter field except the free-prose `description`,
 ### Extended Frontmatter (S035, S039--S040, S043--S044, S067)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | S035 | `compat-too-long` | `compatibility` field exceeds 500 characters | Always | warn |
 | S039 | `metadata-not-string` | Metadata map values must be strings | Always | error |
 | S040 | `tools-unknown` | `allowed-tools` or `disallowed-tools` lists an unrecognized tool name | Always | warn |
@@ -343,7 +343,7 @@ values — every frontmatter field except the free-prose `description`,
 ### Cross-Field and Structural (S028--S032, S036, S048, S054, S068--S069)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | S028 | `args-no-hint` | Body uses `$ARGUMENTS` but frontmatter has no `argument-hint` field | Always | warn |
 | S029 | `nested-ref-deep` | Referenced shared `.md` itself references other shared `.md` files | Plugin | warn |
 | S030 | `orphaned-skill-files` | Files anywhere in a skill `scripts/` tree not owned by skill-local `.md` (exact relative path or exact unique basename, including normal Markdown delimiters and sentence punctuation), transitive reachability from a Markdown-live supported harness script, or a bounded repository Python-test fixture reference. Python ownership applies only below `scripts/fixtures/` through a literal repository-relative path, a literal fixture-directory child path, or a literal `Path.glob` enumeration (including an explicit literal stem-suffix companion); it never owns runtime scripts. Repository-ignored paths and conventional cache artifacts (`__pycache__`, `*.pyc`, …) are excluded from discovery | Always | error |
@@ -358,7 +358,7 @@ values — every frontmatter field except the free-prose `description`,
 ## Agent Rules (A)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | A001 | `agents-dir-missing` | A safe manifest-declared plugin agent path (a `plugin.json` `agents` string or array entry) genuinely does not exist. The implicit default `agents/` directory is optional, so its absence is never reported; a symlinked or repository-escaping declaration is owned by M013, never reported as missing | Plugin | error |
 | A002 | `agent-frontmatter-malformed` | Agent `.md` frontmatter has no line-1 opener or no closing delimiter | Always | error |
 | A003 | `agent-field-missing` | Agent `.md` frontmatter must be a mapping with nonblank string `name` and `description` fields | Always | error |
@@ -558,7 +558,7 @@ reports every violating source line (not only the first), sorted by line, with
 the matched source range, bounded masked evidence, and a concrete suggestion.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | Q001 | `prompt-generic-filler` | Generic instruction that adds no actionable guidance, matched only inside an operative directive | Always | warn |
 | Q002 | `prompt-negative-only` | Operative style/behavior negative without a positive imperative in the same Markdown instruction scope (same paragraph or list item, no heading/example/fence/blank boundary, within three source lines); precise safety and integrity prohibitions are exempt | Always | error |
 | Q003 | `prompt-weak-critical` | Operative `should`/`try to`/`consider`/`maybe` inside a live critical or important Markdown section | Always | error |
@@ -678,7 +678,7 @@ secret-like values, absolute paths, or compiler internals. None of these rules
 is autofixable.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | R001 | `rules-glob-invalid` | A `.claude/rules/` frontmatter `paths` value is not a usable Claude paths value | Always | error |
 | R002 | `rules-field-unknown` | `.claude/rules/` frontmatter contains an unknown field | Always | warn |
 | R003 | `rules-frontmatter-invalid` | `.claude/rules/` frontmatter is missing a closer, invalid YAML, or not a mapping | Always | error |
@@ -708,7 +708,7 @@ reports O003 as ignored placement. Basic mode never scans these plugin
 surfaces.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | T001 | `pr-template-invalid` | `prUrlTemplate` must be a trimmed non-empty string, use a documented placeholder only, and render to an absolute HTTP(S) URL with a host | Always | warn |
 | T002 | `channels-enabled-unsupported` | Repository `channelsEnabled` is ignored; configure this managed-policy-only field through organization policy instead | Always | warn |
 
@@ -727,7 +727,7 @@ active platform. Discovery respects configured exclusions and skips repository
 metadata, dependencies, and conventional build output.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | I001 | `instruction-file-empty` | `AGENTS.md` is empty or whitespace-only | Always | error |
 | I002 | `instruction-file-secret` | `AGENTS.md` contains a potential hardcoded credential | Always | error |
 | I003 | `instruction-file-path` | Backtick-quoted path in `AGENTS.md` is missing | Always | warn |
@@ -858,7 +858,7 @@ rules because they are absent from the current schema and are covered by the
 unknown-key rules.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | CX001 | `codex-toml-invalid` | `.codex/config.toml` cannot be read as UTF-8 or parsed as TOML | Always | error |
 | CX002 | `codex-doc-bytes` | `project_doc_max_bytes` is not a nonnegative integer | Always | error |
 | CX003 | `codex-doc-names` | project documentation fallback names are not an array of strings | Always | error |
@@ -907,7 +907,7 @@ Codex surface exists. Codex-specific `AGENTS.md` policy runs only when Codex is
 active; the shared instruction rules above run independently.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | CX040 | `codex-project-doc-budget` | Active Codex project-document chain exceeds its cumulative byte budget | Always | warn |
 | CX045 | `codex-project-doc-conflict` | Live Codex project-document assertion conflicts with `.codex/config.toml` | Always | warn |
 | CX047 | `codex-plugin-invalid` | Codex plugin manifest is unreadable, invalid JSON, a non-object root, or has an invalid field type | Always | error |
@@ -951,7 +951,7 @@ Cursor rules run when a Cursor surface is present and are otherwise inert.
 They run in both Basic and Plugin modes.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | CU001 | `cursor-rule-empty` | A `**/.cursor/rules/**/*.mdc` file or `.cursorrules` has no instructions | Always | error |
 | CU002 | `cursor-frontmatter-missing` | Non-empty `.mdc` rule's first logical line (after an optional UTF-8 BOM) is not exactly the `---` opening delimiter; near-openers such as `----` and `---suffix` are CU002, not CU003 | Always | warn |
 | CU003 | `cursor-frontmatter-invalid` | `.mdc` frontmatter has no closing `---` delimiter, is not a YAML object, fails strict YAML (syntax or duplicate keys), or holds a `description` that is neither null nor a string | Always | error |
@@ -994,7 +994,7 @@ and the staff
 [Manual-rule example](https://forum.cursor.com/t/rules-how-to-only-apply-manually/155072/3).
 
 | Precedence | State | Selected by |
-|------------|-------|-------------|
+| --- | --- | --- |
 | 1 | Always | `alwaysApply: true` |
 | 2 | Auto Attached | otherwise, at least one effective glob |
 | 3 | Agent Requested | otherwise, a non-empty trimmed string `description` |
@@ -1034,7 +1034,7 @@ replacement alias.
 ## Hygiene / Scripts Rules (G)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | G001 | `pwd-in-skill` | Existing bundled plugin asset uses `$PWD/` or `${PWD}/` instead of `${CLAUDE_PLUGIN_ROOT}/` | Plugin | error |
 | G002 | `script-ref-missing` | Script reference missing on disk | Always | error |
 | G003 | `script-not-executable` | Directly executed script file is not executable (Unix only) | Always | error |
@@ -1155,7 +1155,7 @@ marker.
 ## Email Rules (E)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | E001 | `invalid-email-format` | Present `author.email` or `owner.email` string does not meet the conservative ASCII contact-metadata convention | Plugin | warn |
 | E002 | `email-type-invalid` | Present `author.email` or `owner.email` value is not a string | Plugin | error |
 
@@ -1184,7 +1184,7 @@ credential. No output channel (message, evidence, or suggestion) ever echoes the
 default value.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | U001 | `userconfig-not-object` | Present `userConfig` container in `.claude-plugin/plugin.json` (top-level or channel) is not an object | Plugin | error |
 | U002 | `userconfig-desc-missing` | `userConfig` entry missing, non-string, empty, or whitespace-only description | Plugin | error |
 | U004 | `userconfig-sensitive-type` | Present `userConfig` `sensitive` value is not a boolean | Plugin | error |
@@ -1312,7 +1312,7 @@ P026 reserved names follow Claude Code's documented built-in server list
 (exact, case-sensitive). Cursor MCP is unaffected.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | P001 | `mcp-json-invalid` | MCP configuration is not valid JSON | Always | error |
 | P009 | `mcp-stdio-command` | `stdio` server (including omitted type) has no non-empty `command` | Always | error |
 | P010 | `mcp-http-url` | Remote server has no syntactically valid URL for its selected transport (`http`/`streamable-http`/`sse`: `http(s)`; `ws`: `ws(s)`); an exact empty `url` (disabled placeholder) and documented Claude `${VAR}` / `${VAR:-default}` URL templates are valid | Always | error |
@@ -1331,7 +1331,7 @@ P026 reserved names follow Claude Code's documented built-in server list
 ## Docs Rules (D)
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | D001 | `docs-ref-missing` | Docs reference in `CLAUDE.md` Canonical sources not found on disk | Always | error |
 | D002 | `claudemd-too-large` | `CLAUDE.md` exceeds 500 lines (advisory) | Always | warn |
 | D003 | `todo-in-docs` | Syntactic unfinished-work marker in root `CLAUDE.md` | Always | warn |
@@ -1391,7 +1391,7 @@ accepted for L001. Cycles and depth use the complete shared graph, so a graph
 can report both independently.
 
 | Code | Name | Description | Mode | Default |
-|------|------|-------------|------|---------|
+| --- | --- | --- | --- | --- |
 | L001 | `import-path-missing` | Repository-relative `@import` target is missing or unreadable | Always | error |
 | L002 | `circular-import` | Canonical reachable `@import` cycle detected once per configured root | Always | error |
 | L003 | `import-depth-exceeded` | Longest simple repository-local `@import` path exceeds 5 hops | Always | error |
@@ -1418,7 +1418,7 @@ any remaining issues with normal exit semantics (exit 1 if errors remain).
 **Auto-fixable rules (10 of 294):**
 
 | Rule | Code | Fix |
-|------|------|-----|
+| --- | --- | --- |
 | hook-not-executable | H005 | `chmod +x` on a directly invoked script |
 | script-not-executable | G003 | `chmod +x` on script |
 | frontmatter-name-mismatch | S006 | Set a single-line canonical `name:` scalar to match the directory, only on surfaces selected for the run |
