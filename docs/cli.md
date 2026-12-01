@@ -6,13 +6,27 @@ agent-lint [--pedantic | --all] [--only RULE[,RULE]...]...
            [--autofix | --list-scripts | --closure-report] [PATH]
 ```
 
-If `PATH` is omitted, the current directory is used. The tool detects the
-repo root via `git rev-parse --show-toplevel` and selects Basic or Plugin
-mode automatically based on the configuration it finds. Claude/MCP files,
-unique Cursor or Codex surfaces, any `AGENTS.md`, and `.agents/skills/` select
-Basic mode; a `.claude-plugin/` directory selects Plugin mode. Shared
-`AGENTS.md` and `.agents/skills/` surfaces do not activate a platform by
-themselves.
+If `PATH` is omitted, the current directory is used. `PATH` is the analysis
+root: its `.claude/`, `agent-lint.toml`, and every repository-relative path in
+the output are resolved from it. A directory below the Git top level is linted
+as a root of its own, the way an agent launched there reads it; outside a Git
+work tree the tool warns and still uses `PATH`. The tool selects Basic or
+Plugin mode automatically based on the configuration it finds. Claude/MCP
+files, unique Cursor or Codex surfaces, any `CLAUDE.md` or `AGENTS.md` at any
+depth, and `.agents/skills/` select Basic mode; a `.claude-plugin/` directory
+selects Plugin mode. Shared `AGENTS.md` and `.agents/skills/` surfaces do not
+activate a platform by themselves.
+
+`.claude/` and `.codex/` are read only at the root. When either exists below
+the root and holds an included file, the run warns and names it (a
+`nested-configuration` notice in JSON output); lint it by passing its parent
+directory as `PATH`.
+
+If nothing under the root selects a mode, the tool prints "Nothing to lint"
+and exits 0. In that case it also warns about any nested `.cursor/` or
+`.claude-plugin/` directory, and, when the root is below the Git top level,
+that configuration outside the root was not read (a `repository-root` notice in
+JSON output).
 
 ## Flags
 
@@ -34,7 +48,7 @@ themselves.
 |------|---------|
 | `0` | Success (no errors, or only warnings) |
 | `1` | Lint errors found |
-| `2` | Invalid arguments or setup error (not a git repo, bad config, etc.) |
+| `2` | Invalid arguments or setup error (unresolvable path, bad config, etc.) |
 
 ## `--only`
 

@@ -129,14 +129,15 @@ fn main() {
         }
     };
     let repo_root = resolved_root.path;
+    let below_git_top = resolved_root.below_git_top;
     let mut notices = Vec::new();
     if resolved_root.used_fallback {
-        let message = "not a git repository, using target directory as root";
-        if cli.format == OutputFormat::Text {
-            eprintln!("warning: {message}");
-        } else {
-            notices.push(json_output::Notice::warning("repository-root", message));
-        }
+        emit_warning(
+            cli.format,
+            &mut notices,
+            "repository-root",
+            "not a git repository, using target directory as root".into(),
+        );
     }
 
     if std::env::set_current_dir(&repo_root).is_err() {
@@ -181,6 +182,12 @@ fn main() {
             println!("[]");
             std::process::exit(0);
         }
+        warn_nothing_linted(
+            &config::ExcludeSet::default(),
+            below_git_top,
+            cli.format,
+            &mut notices,
+        );
         if cli.format == OutputFormat::Json {
             json_output::write_report(
                 None,
@@ -243,6 +250,7 @@ fn main() {
             if cli.list_scripts {
                 std::process::exit(0);
             }
+            warn_nothing_linted(&exclude, below_git_top, cli.format, &mut notices);
             if cli.format == OutputFormat::Json {
                 json_output::write_report(None, cli_mode, &run_policy, targets, None, notices);
             } else {
@@ -268,6 +276,13 @@ fn main() {
         }
         std::process::exit(0);
     }
+
+    warn_nested_configuration(
+        &exclude,
+        platforms::UNREAD_NESTED_CONFIG_DIRS,
+        cli.format,
+        &mut notices,
+    );
 
     if cli.autofix {
         run_autofix(
@@ -298,6 +313,87 @@ fn main() {
             },
         );
     }
+}
+
+/// Most nested configuration directories one warning names.
+const NESTED_CONFIGURATION_LIST_LIMIT: usize = 5;
+
+/// Print a non-rule warning in text mode, or record it as a JSON notice.
+fn emit_warning(
+    format: OutputFormat,
+    notices: &mut Vec<json_output::Notice>,
+    kind: &'static str,
+    message: String,
+) {
+    if format == OutputFormat::Text {
+        eprintln!("warning: {}", diagnostic::sanitize_for_terminal(&message));
+    } else {
+        notices.push(json_output::Notice::warning(kind, message));
+    }
+}
+
+/// Explain why a run found nothing to lint when that may hide configuration:
+/// a root below the Git top level does not read configuration above it, and
+/// configuration directories below the root are read only from the root.
+fn warn_nothing_linted(
+    exclude: &config::ExcludeSet,
+    below_git_top: bool,
+    format: OutputFormat,
+    notices: &mut Vec<json_output::Notice>,
+) {
+    if below_git_top {
+        emit_warning(
+            format,
+            notices,
+            "repository-root",
+            "the root is a subdirectory of a Git work tree, so configuration outside \
+             it is not read; run agent-lint from the work tree's top level to lint it"
+                .into(),
+        );
+    }
+    warn_nested_configuration(
+        exclude,
+        platforms::NO_WORK_NESTED_CONFIG_DIRS,
+        format,
+        notices,
+    );
+}
+
+/// Warn about agent configuration directories below the root that this run
+/// does not read, so their contents cannot pass as linted.
+fn warn_nested_configuration(
+    exclude: &config::ExcludeSet,
+    names: &[&str],
+    format: OutputFormat,
+    notices: &mut Vec<json_output::Notice>,
+) {
+    if let Some(message) =
+        nested_configuration_message(&platforms::nested_config_dirs(exclude, names))
+    {
+        emit_warning(format, notices, "nested-configuration", message);
+    }
+}
+
+fn nested_configuration_message(dirs: &[String]) -> Option<String> {
+    if dirs.is_empty() {
+        return None;
+    }
+    let mut listed = dirs
+        .iter()
+        .take(NESTED_CONFIGURATION_LIST_LIMIT)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    if dirs.len() > NESTED_CONFIGURATION_LIST_LIMIT {
+        listed.push_str(&format!(
+            " and {} more",
+            dirs.len() - NESTED_CONFIGURATION_LIST_LIMIT
+        ));
+    }
+    Some(format!(
+        "agent configuration below the root was not linted: {listed}; \
+         run agent-lint on the directory that contains it"
+    ))
 }
 
 fn config_selects_basic_mode(config: &LintConfig) -> bool {
@@ -497,35 +593,45 @@ fn has_mcp_config() -> bool {
 #[derive(Debug)]
 struct ResolvedRoot {
     path: PathBuf,
+    /// Git did not confirm a work tree; the target directory is the root.
     used_fallback: bool,
+    /// The root is a directory below its Git work tree's top level.
+    below_git_top: bool,
 }
 
+/// Resolve the analysis root: the canonical target directory.
+///
+/// Inside a Git work tree the target is the work tree's top or a directory
+/// below it. A subdirectory is linted as a root of its own, with its own
+/// `.claude/` and `agent-lint.toml`, the way an agent launched there reads it.
+/// Outside a work tree the target is still the root, and the caller warns that
+/// Git could not confirm it.
 fn resolve_repo_root(target: &Path) -> Result<ResolvedRoot, String> {
-    let output = std::process::Command::new("git")
-        .arg("-C")
-        .arg(target)
-        .args(["rev-parse", "--show-toplevel"])
-        .output();
-
-    if let Ok(output) = output
-        && output.status.success()
-    {
-        let root = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
-        if !root.as_os_str().is_empty() {
-            return Ok(ResolvedRoot {
-                path: root,
-                used_fallback: false,
-            });
-        }
+    let path = std::fs::canonicalize(target)
+        .map_err(|e| format!("cannot resolve path '{}': {e}", target.display()))?;
+    if !path.is_dir() {
+        return Err(format!(
+            "cannot lint '{}': PATH must be a directory",
+            target.display()
+        ));
     }
-
-    // Git unavailable or not a git repo — fall back to the target directory.
-    std::fs::canonicalize(target)
-        .map(|path| ResolvedRoot {
-            path,
-            used_fallback: true,
-        })
-        .map_err(|e| format!("cannot resolve path '{}': {e}", target.display()))
+    let git_top = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&path)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+        .filter(|top| !top.is_empty());
+    let below_git_top = git_top.as_deref().is_some_and(|top| {
+        std::fs::canonicalize(top).is_ok_and(|top| top != path && path.starts_with(&top))
+    });
+    Ok(ResolvedRoot {
+        used_fallback: git_top.is_none(),
+        below_git_top,
+        path,
+    })
 }
 
 fn emit_usage_error(
@@ -722,6 +828,46 @@ mod tests {
     }
 
     #[test]
+    fn resolve_repo_root_keeps_a_subdirectory_of_a_git_repo_as_the_root() {
+        let tmp = tempfile::tempdir().unwrap();
+        let status = std::process::Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(tmp.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let sub = tmp.path().join("project/packages");
+        std::fs::create_dir_all(&sub).unwrap();
+
+        let root = resolve_repo_root(&sub).unwrap();
+        assert_eq!(root.path, sub.canonicalize().unwrap());
+        assert!(!root.used_fallback);
+        assert!(root.below_git_top);
+
+        let top = resolve_repo_root(tmp.path()).unwrap();
+        assert_eq!(top.path, tmp.path().canonicalize().unwrap());
+        assert!(!top.used_fallback);
+        assert!(!top.below_git_top);
+
+        let file = sub.join("CLAUDE.md");
+        std::fs::write(&file, "# Agents\n").unwrap();
+        let error = resolve_repo_root(&file).unwrap_err();
+        assert!(error.contains("PATH must be a directory"), "{error}");
+    }
+
+    #[test]
+    fn nested_configuration_message_lists_a_bounded_set() {
+        assert_eq!(nested_configuration_message(&[]), None);
+        let one = nested_configuration_message(&["project/.claude".into()]).unwrap();
+        assert!(one.contains("not linted: project/.claude;"), "{one}");
+
+        let many: Vec<String> = (0..7).map(|index| format!("p{index}/.claude")).collect();
+        let message = nested_configuration_message(&many).unwrap();
+        assert!(message.contains("p4/.claude and 2 more;"), "{message}");
+        assert!(!message.contains("p5/.claude"), "{message}");
+    }
+
+    #[test]
     fn resolve_repo_root_non_git_dir_falls_back_to_target() {
         let tmp = tempfile::tempdir().unwrap();
         let result = resolve_repo_root(tmp.path());
@@ -731,6 +877,7 @@ mod tests {
         let expected = tmp.path().canonicalize().unwrap();
         assert_eq!(root.path, expected);
         assert!(root.used_fallback);
+        assert!(!root.below_git_top);
     }
 
     #[test]

@@ -81,9 +81,10 @@ installing it to `/usr/local/bin/agent-lint`. Run the same command to upgrade.
 agent-lint [OPTIONS] [PATH]
 ```
 
-If `PATH` is omitted, the current directory is used. The tool detects the
-repo root and selects Basic or Plugin mode automatically based on the
-configuration it finds.
+If `PATH` is omitted, the current directory is used. `PATH` is the root of the
+run, so a monorepo project directory below the Git top level is linted with its
+own `.claude/` and `agent-lint.toml`. The tool selects Basic or Plugin mode
+automatically based on the configuration it finds.
 
 See [CLI Reference](docs/cli.md) for flags, exit codes, autofix, focused
 `--only` runs, and machine-readable output. Use
@@ -128,7 +129,8 @@ rules, see **[docs/rules.md](docs/rules.md)**.
 | **Basic** | Claude, Cursor, Codex, or MCP configuration is present | Detected platform configuration plus always-mode Claude rules |
 | **Plugin** | `.claude-plugin/` directory exists | All registered rules including manifest, agents, hygiene, MCP, and plugin-only S- and L-rules |
 
-If no supported agent or MCP configuration exists, the tool prints "Nothing to lint" and exits 0.
+If no supported agent or MCP configuration exists, the tool prints "Nothing to lint" and exits 0,
+warning about any agent configuration directory below the root that it left unread.
 
 ## Scope and Non-Goals
 
@@ -143,7 +145,7 @@ tool, command, or deployment.
 
 ## Configuration
 
-Agent Lint reads an optional **`agent-lint.toml`** from the repository root
+Agent Lint reads an optional **`agent-lint.toml`** from the analysis root (`PATH`)
 to suppress, promote, or downgrade rules, suppress selected rules for matching
 files, and exclude files from every applicable validator.
 

@@ -217,11 +217,17 @@ fn retain_paths_git_does_not_ignore(entries: &mut Vec<WalkEntry>) {
 
 /// The working directory when it is inside a Git work tree, which is the
 /// analysis root every walk resolves against.
+///
+/// The root is the work tree's top or, when agent-lint was pointed at a
+/// subdirectory, a directory below it. Git resolves the root-relative paths
+/// it is asked about against the working directory either way.
 fn git_work_tree_root() -> Option<PathBuf> {
     let root = std::env::current_dir().ok()?;
     // `.git` is a directory in a normal clone and a file in a linked worktree
     // or submodule; both are work trees Git can answer for.
-    root.join(".git").exists().then_some(root)
+    root.ancestors()
+        .any(|dir| dir.join(".git").exists())
+        .then_some(root)
 }
 
 /// `path` spelled relative to the analysis root, or `None` when it lies

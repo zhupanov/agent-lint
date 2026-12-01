@@ -1,7 +1,9 @@
 # Configuration
 
-Agent Lint reads an optional **`agent-lint.toml`** file from the
-repository root.
+Agent Lint reads an optional **`agent-lint.toml`** file from the analysis
+root: the `PATH` argument, or the current directory when it is omitted. When
+`PATH` is below the Git top level, the `agent-lint.toml` there governs the run
+and one at the top level is not read.
 
 ## File Format
 
@@ -186,7 +188,8 @@ conventional dependency/build directories (`node_modules`, `vendor`, `target`,
 
 Inside a Git repository, discovery also skips git-ignored paths. The decision
 is Git's own, asked of `git check-ignore`, so every ignore source counts --
-`.gitignore` at the repository root and in any directory along the way,
+`.gitignore` at the Git top level and in any directory along the way (including
+directories above an analysis root that is below the top level),
 `.git/info/exclude`, and `core.excludesFile` -- and a tracked file is never
 ignored, however the patterns read. A git-ignored instruction file, skill, or
 script asset is not configuration the repository ships, so no rule sees it: a
