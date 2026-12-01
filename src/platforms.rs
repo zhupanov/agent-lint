@@ -258,34 +258,37 @@ pub(crate) fn claude_md_candidates(exclude: &ExcludeSet) -> Vec<traversal::WalkE
         .collect()
 }
 
-/// Directory names that hold one platform's agent configuration and that
-/// agent-lint reads only at the analysis root.
-const ROOT_ONLY_CONFIG_DIRS: &[&str] = &[".claude", ".codex", ".cursor"];
+/// Configuration directories that no validator reads below the analysis root:
+/// `.claude/` and `.codex/` are read only when their parent is the root.
+pub(crate) const UNREAD_NESTED_CONFIG_DIRS: &[&str] = &[".claude", ".codex"];
 
-/// Return the included agent configuration directories below the analysis
-/// root (`.claude/`, `.codex/`, `.cursor/` other than the root's own).
+/// Configuration directories that hold nothing a validator reads below the
+/// root once detection has found no work there. Nested `.cursor/rules` and
+/// `.cursor/skills` activate Cursor, and a nested plugin manifest activates
+/// Codex, so a nested `.cursor/` or `.claude-plugin/` in a run with nothing to
+/// lint holds only content read from the root alone.
+pub(crate) const NO_WORK_NESTED_CONFIG_DIRS: &[&str] =
+    &[".claude", ".codex", ".cursor", ".claude-plugin"];
+
+/// Return the agent configuration directories below the analysis root whose
+/// name is in `names` and that hold at least one included file.
 ///
-/// Their contents are linted only when that directory's parent is the root,
-/// so a run that finds nothing else to lint reports them instead of passing
-/// silently. Display paths are repository-relative and sorted.
-pub(crate) fn nested_config_dirs(exclude: &ExcludeSet) -> Vec<String> {
-    traversal::entries(
-        Path::new("."),
-        Path::new("."),
-        traversal::WalkDepth::Recursive,
-        traversal::EntryKind::Directories,
-        Some(exclude),
-    )
-    .entries
-    .into_iter()
-    .filter(|entry| {
-        entry
-            .display
-            .rsplit_once('/')
-            .is_some_and(|(_, name)| ROOT_ONLY_CONFIG_DIRS.contains(&name))
-    })
-    .map(|entry| entry.display)
-    .collect()
+/// A directory whose every file is excluded or Git-ignored (for example one
+/// holding only `settings.local.json`) is not reported. The root's own
+/// directories are not reported. Display paths are repository-relative,
+/// deduplicated, and sorted.
+pub(crate) fn nested_config_dirs(exclude: &ExcludeSet, names: &[&str]) -> Vec<String> {
+    let mut dirs = std::collections::BTreeSet::new();
+    for entry in traversal::recursive_files(Path::new("."), Path::new("."), Some(exclude)).entries {
+        let components: Vec<&str> = entry.display.split('/').collect();
+        // The last component is the file itself; index 0 is a root directory.
+        if let Some(index) = (1..components.len().saturating_sub(1))
+            .find(|&index| names.contains(&components[index]))
+        {
+            dirs.insert(components[..=index].join("/"));
+        }
+    }
+    dirs.into_iter().collect()
 }
 
 fn agents_md_surface_exists(exclude: &ExcludeSet) -> bool {
@@ -441,26 +444,37 @@ mod tests {
         let _guard = CwdGuard::new();
         let tmp = tempfile::tempdir().unwrap();
         std::env::set_current_dir(tmp.path()).unwrap();
-        for dir in [
-            ".claude/skills",
-            ".codex",
-            "project/.claude/skills/demo",
-            "project/packages/api/.cursor/hooks",
-            "tools/.codex",
-            "excluded/.claude",
-            "node_modules/pkg/.claude",
-            "project/not.claude",
+        for file in [
+            ".claude/skills/root/SKILL.md",
+            ".codex/config.toml",
+            "project/.claude/skills/demo/SKILL.md",
+            "project/.claude/agents/reviewer.md",
+            "project/packages/api/.cursor/hooks.json",
+            "project/packages/web/.claude-plugin/marketplace.json",
+            "tools/.codex/config.toml",
+            "excluded/.claude/settings.json",
+            "node_modules/pkg/.claude/settings.json",
+            "project/not.claude/file.md",
+            "project/.claude-file",
         ] {
-            std::fs::create_dir_all(dir).unwrap();
+            let path = Path::new(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x").unwrap();
         }
-        std::fs::write("project/.claude-file", "").unwrap();
+        // A configuration directory with no file in it is not reported.
+        std::fs::create_dir_all("empty/.claude/skills").unwrap();
         let exclude = ExcludeSet::new(&["excluded/**".into()]).unwrap();
 
         assert_eq!(
-            nested_config_dirs(&exclude),
+            nested_config_dirs(&exclude, UNREAD_NESTED_CONFIG_DIRS),
+            ["project/.claude", "tools/.codex"]
+        );
+        assert_eq!(
+            nested_config_dirs(&exclude, NO_WORK_NESTED_CONFIG_DIRS),
             [
                 "project/.claude",
                 "project/packages/api/.cursor",
+                "project/packages/web/.claude-plugin",
                 "tools/.codex",
             ]
         );

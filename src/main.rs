@@ -129,14 +129,15 @@ fn main() {
         }
     };
     let repo_root = resolved_root.path;
+    let below_git_top = resolved_root.below_git_top;
     let mut notices = Vec::new();
     if resolved_root.used_fallback {
-        let message = "not a git repository, using target directory as root";
-        if cli.format == OutputFormat::Text {
-            eprintln!("warning: {message}");
-        } else {
-            notices.push(json_output::Notice::warning("repository-root", message));
-        }
+        emit_warning(
+            cli.format,
+            &mut notices,
+            "repository-root",
+            "not a git repository, using target directory as root".into(),
+        );
     }
 
     if std::env::set_current_dir(&repo_root).is_err() {
@@ -181,7 +182,12 @@ fn main() {
             println!("[]");
             std::process::exit(0);
         }
-        warn_nested_configuration(&config::ExcludeSet::default(), cli.format, &mut notices);
+        warn_nothing_linted(
+            &config::ExcludeSet::default(),
+            below_git_top,
+            cli.format,
+            &mut notices,
+        );
         if cli.format == OutputFormat::Json {
             json_output::write_report(
                 None,
@@ -244,7 +250,7 @@ fn main() {
             if cli.list_scripts {
                 std::process::exit(0);
             }
-            warn_nested_configuration(&exclude, cli.format, &mut notices);
+            warn_nothing_linted(&exclude, below_git_top, cli.format, &mut notices);
             if cli.format == OutputFormat::Json {
                 json_output::write_report(None, cli_mode, &run_policy, targets, None, notices);
             } else {
@@ -270,6 +276,13 @@ fn main() {
         }
         std::process::exit(0);
     }
+
+    warn_nested_configuration(
+        &exclude,
+        platforms::UNREAD_NESTED_CONFIG_DIRS,
+        cli.format,
+        &mut notices,
+    );
 
     if cli.autofix {
         run_autofix(
@@ -302,27 +315,62 @@ fn main() {
     }
 }
 
-/// Most nested configuration directories a "Nothing to lint" warning names.
+/// Most nested configuration directories one warning names.
 const NESTED_CONFIGURATION_LIST_LIMIT: usize = 5;
 
-/// Warn when a run that found nothing to lint passed over agent configuration
-/// directories below the root, so it cannot look like a clean pass.
-fn warn_nested_configuration(
-    exclude: &config::ExcludeSet,
+/// Print a non-rule warning in text mode, or record it as a JSON notice.
+fn emit_warning(
     format: OutputFormat,
     notices: &mut Vec<json_output::Notice>,
+    kind: &'static str,
+    message: String,
 ) {
-    let Some(message) = nested_configuration_message(&platforms::nested_config_dirs(exclude))
-    else {
-        return;
-    };
     if format == OutputFormat::Text {
         eprintln!("warning: {}", diagnostic::sanitize_for_terminal(&message));
     } else {
-        notices.push(json_output::Notice::warning(
-            "nested-configuration",
-            message,
-        ));
+        notices.push(json_output::Notice::warning(kind, message));
+    }
+}
+
+/// Explain why a run found nothing to lint when that may hide configuration:
+/// a root below the Git top level does not read configuration above it, and
+/// configuration directories below the root are read only from the root.
+fn warn_nothing_linted(
+    exclude: &config::ExcludeSet,
+    below_git_top: bool,
+    format: OutputFormat,
+    notices: &mut Vec<json_output::Notice>,
+) {
+    if below_git_top {
+        emit_warning(
+            format,
+            notices,
+            "repository-root",
+            "the root is a subdirectory of a Git work tree, so configuration outside \
+             it is not read; run agent-lint from the work tree's top level to lint it"
+                .into(),
+        );
+    }
+    warn_nested_configuration(
+        exclude,
+        platforms::NO_WORK_NESTED_CONFIG_DIRS,
+        format,
+        notices,
+    );
+}
+
+/// Warn about agent configuration directories below the root that this run
+/// does not read, so their contents cannot pass as linted.
+fn warn_nested_configuration(
+    exclude: &config::ExcludeSet,
+    names: &[&str],
+    format: OutputFormat,
+    notices: &mut Vec<json_output::Notice>,
+) {
+    if let Some(message) =
+        nested_configuration_message(&platforms::nested_config_dirs(exclude, names))
+    {
+        emit_warning(format, notices, "nested-configuration", message);
     }
 }
 
@@ -545,7 +593,10 @@ fn has_mcp_config() -> bool {
 #[derive(Debug)]
 struct ResolvedRoot {
     path: PathBuf,
+    /// Git did not confirm a work tree; the target directory is the root.
     used_fallback: bool,
+    /// The root is a directory below its Git work tree's top level.
+    below_git_top: bool,
 }
 
 /// Resolve the analysis root: the canonical target directory.
@@ -558,17 +609,28 @@ struct ResolvedRoot {
 fn resolve_repo_root(target: &Path) -> Result<ResolvedRoot, String> {
     let path = std::fs::canonicalize(target)
         .map_err(|e| format!("cannot resolve path '{}': {e}", target.display()))?;
-    let output = std::process::Command::new("git")
+    if !path.is_dir() {
+        return Err(format!(
+            "cannot lint '{}': PATH must be a directory",
+            target.display()
+        ));
+    }
+    let git_top = std::process::Command::new("git")
         .arg("-C")
         .arg(&path)
         .args(["rev-parse", "--show-toplevel"])
-        .output();
-    let in_work_tree = output.is_ok_and(|output| {
-        output.status.success() && !String::from_utf8_lossy(&output.stdout).trim().is_empty()
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+        .filter(|top| !top.is_empty());
+    let below_git_top = git_top.as_deref().is_some_and(|top| {
+        std::fs::canonicalize(top).is_ok_and(|top| top != path && path.starts_with(&top))
     });
     Ok(ResolvedRoot {
+        used_fallback: git_top.is_none(),
+        below_git_top,
         path,
-        used_fallback: !in_work_tree,
     })
 }
 
@@ -780,10 +842,17 @@ mod tests {
         let root = resolve_repo_root(&sub).unwrap();
         assert_eq!(root.path, sub.canonicalize().unwrap());
         assert!(!root.used_fallback);
+        assert!(root.below_git_top);
 
         let top = resolve_repo_root(tmp.path()).unwrap();
         assert_eq!(top.path, tmp.path().canonicalize().unwrap());
         assert!(!top.used_fallback);
+        assert!(!top.below_git_top);
+
+        let file = sub.join("CLAUDE.md");
+        std::fs::write(&file, "# Agents\n").unwrap();
+        let error = resolve_repo_root(&file).unwrap_err();
+        assert!(error.contains("PATH must be a directory"), "{error}");
     }
 
     #[test]
@@ -808,6 +877,7 @@ mod tests {
         let expected = tmp.path().canonicalize().unwrap();
         assert_eq!(root.path, expected);
         assert!(root.used_fallback);
+        assert!(!root.below_git_top);
     }
 
     #[test]

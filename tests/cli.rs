@@ -10183,10 +10183,24 @@ fn nested_claude_md_is_linted_from_a_git_top_that_holds_no_agent_files() {
         ]
     );
 
+    // The nested .claude/ is read only from its own root, and the run says so.
+    assert_eq!(report["notices"][0]["kind"], "nested-configuration");
+    assert!(
+        report["notices"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("not linted: sub/.claude;"),
+        "{report}"
+    );
+
     let text = run_in(tmp.path(), &["."]);
     assert_eq!(text.status.code(), Some(1));
     assert!(!String::from_utf8_lossy(&text.stdout).contains("Nothing to lint"));
     assert!(stderr(&text).contains("error[Q002/prompt-negative-only]: sub/pkg/CLAUDE.md:3"));
+    assert!(
+        stderr(&text)
+            .contains("warning: agent configuration below the root was not linted: sub/.claude;")
+    );
 }
 
 #[test]
@@ -10237,25 +10251,26 @@ fn a_subdirectory_root_still_honors_git_ignore_rules() {
     std::fs::create_dir_all(ignored.parent().unwrap()).unwrap();
     std::fs::write(&ignored, "# Agents\n\nNever push to main.\n").unwrap();
 
-    for (cwd, target, ignored_subject) in [
-        (tmp.path(), ".", "sub/generated/CLAUDE.md"),
-        (tmp.path(), "sub", "generated/CLAUDE.md"),
-    ] {
-        let report = json(&run_in(cwd, &["--format", "json", target]));
-        assert!(
-            !diagnostic_pairs(&report)
-                .iter()
-                .any(|(_, subject)| subject == ignored_subject),
-            "{target}: {report}"
-        );
-    }
+    let report = json(&run_in(tmp.path(), &["--format", "json", "sub"]));
+    assert_eq!(
+        diagnostic_pairs(&report),
+        [
+            ("Q002".to_string(), "CLAUDE.md".to_string()),
+            ("Q002".to_string(), "pkg/CLAUDE.md".to_string()),
+            (
+                "S006".to_string(),
+                ".claude/skills/demo/SKILL.md".to_string(),
+            ),
+        ],
+        "generated/CLAUDE.md is ignored by the top-level .gitignore: {report}"
+    );
 }
 
 #[test]
 fn nothing_to_lint_warns_about_nested_configuration_it_left_unread() {
     let tmp = tempfile::tempdir().unwrap();
     init_git(tmp.path());
-    for dir in ["sub/.claude/skills/demo", "tools/.codex"] {
+    for dir in ["sub/.claude/skills/demo", "tools/.codex", "empty/.claude"] {
         std::fs::create_dir_all(tmp.path().join(dir)).unwrap();
     }
     std::fs::write(
@@ -10263,6 +10278,7 @@ fn nothing_to_lint_warns_about_nested_configuration_it_left_unread() {
         "---\nname: wrong\ndescription: A skill. Use when testing.\n---\nbody\n",
     )
     .unwrap();
+    std::fs::write(tmp.path().join("tools/.codex/config.toml"), "model = 'x'\n").unwrap();
 
     let text = run_in(tmp.path(), &["."]);
     assert_eq!(text.status.code(), Some(0));
@@ -10301,4 +10317,65 @@ fn nothing_to_lint_warns_about_nested_configuration_it_left_unread() {
     let text = run_in(empty.path(), &["."]);
     assert_eq!(text.status.code(), Some(0));
     assert!(stderr(&text).is_empty(), "{}", stderr(&text));
+}
+
+#[test]
+fn a_subdirectory_root_with_nothing_to_lint_warns_that_it_skipped_the_top() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_git(tmp.path());
+    std::fs::create_dir_all(tmp.path().join(".claude/skills/demo")).unwrap();
+    std::fs::write(
+        tmp.path().join(".claude/skills/demo/SKILL.md"),
+        "---\nname: wrong\ndescription: A skill. Use when testing.\n---\nbody\n",
+    )
+    .unwrap();
+    let app = tmp.path().join("src/app");
+    std::fs::create_dir_all(&app).unwrap();
+
+    let text = run_in(&app, &[]);
+    assert_eq!(text.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&text.stdout).contains("Nothing to lint"));
+    assert!(
+        stderr(&text).contains("warning: the root is a subdirectory of a Git work tree"),
+        "{}",
+        stderr(&text)
+    );
+
+    let report = json(&run_in(&app, &["--format", "json"]));
+    assert_eq!(report["status"], "warnings", "{report}");
+    assert_eq!(report["notices"][0]["kind"], "repository-root");
+
+    // The same run from the top lints the configuration.
+    let report = json(&run_in(tmp.path(), &["--format", "json"]));
+    assert_eq!(
+        diagnostic_pairs(&report),
+        [(
+            "S006".to_string(),
+            ".claude/skills/demo/SKILL.md".to_string()
+        )]
+    );
+}
+
+#[test]
+fn a_file_path_is_a_setup_error_not_a_git_fallback() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_git(tmp.path());
+    std::fs::write(tmp.path().join("CLAUDE.md"), "# Agents\n").unwrap();
+
+    let text = run_in(tmp.path(), &["CLAUDE.md"]);
+    assert_eq!(text.status.code(), Some(2));
+    assert!(
+        stderr(&text).contains("PATH must be a directory"),
+        "{}",
+        stderr(&text)
+    );
+    assert!(
+        !stderr(&text).contains("not a git repository"),
+        "{}",
+        stderr(&text)
+    );
+
+    let report = json_document(&run_in(tmp.path(), &["--format", "json", "CLAUDE.md"]));
+    assert_eq!(report["status"], "usage-error");
+    assert_eq!(report["notices"][0]["kind"], "setup");
 }

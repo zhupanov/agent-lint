@@ -17,11 +17,16 @@ depth, and `.agents/skills/` select Basic mode; a `.claude-plugin/` directory
 selects Plugin mode. Shared `AGENTS.md` and `.agents/skills/` surfaces do not
 activate a platform by themselves.
 
+`.claude/` and `.codex/` are read only at the root. When either exists below
+the root and holds an included file, the run warns and names it (a
+`nested-configuration` notice in JSON output); lint it by passing its parent
+directory as `PATH`.
+
 If nothing under the root selects a mode, the tool prints "Nothing to lint"
-and exits 0. When `.claude/`, `.codex/`, or `.cursor/` directories exist below
-the root in that case, it also warns and names them (a `nested-configuration`
-notice in JSON output), because their contents are read only when their parent
-directory is the root.
+and exits 0. In that case it also warns about any nested `.cursor/` or
+`.claude-plugin/` directory, and, when the root is below the Git top level,
+that configuration outside the root was not read (a `repository-root` notice in
+JSON output).
 
 ## Flags
 

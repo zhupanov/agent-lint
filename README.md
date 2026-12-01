@@ -130,7 +130,7 @@ rules, see **[docs/rules.md](docs/rules.md)**.
 | **Plugin** | `.claude-plugin/` directory exists | All registered rules including manifest, agents, hygiene, MCP, and plugin-only S- and L-rules |
 
 If no supported agent or MCP configuration exists, the tool prints "Nothing to lint" and exits 0,
-warning about any `.claude/`, `.codex/`, or `.cursor/` directory below the root that it left unread.
+warning about any agent configuration directory below the root that it left unread.
 
 ## Scope and Non-Goals
 
@@ -145,7 +145,7 @@ tool, command, or deployment.
 
 ## Configuration
 
-Agent Lint reads an optional **`agent-lint.toml`** from the repository root
+Agent Lint reads an optional **`agent-lint.toml`** from the analysis root (`PATH`)
 to suppress, promote, or downgrade rules, suppress selected rules for matching
 files, and exclude files from every applicable validator.
 

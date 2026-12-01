@@ -86,8 +86,9 @@ Mechanical backing: `LintConfig::apply_cli_mode`,
 
 Before configuration, discovery, validation, or autofix begins, the CLI
 resolves the canonical target directory and makes it the working root. A
-target below the Git top level is a root of its own; Git decides only whether
-the run warns that the root is outside a work tree. All repository-relative surfaces,
+target below the Git top level is a root of its own; Git never widens the root,
+and decides only the run's warnings and which paths are Git-ignored. All
+repository-relative surfaces,
 configuration, exclusions, diagnostics, and mutations in that run refer to
 that same root. If the root cannot be resolved or entered, validation does not
 proceed.
