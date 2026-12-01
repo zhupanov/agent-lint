@@ -177,13 +177,16 @@ Triggered only by `workflow_dispatch`, normally by the repository-local
 1. **build** -- cross-compiles for Linux (x86_64, aarch64 musl) and macOS
    (aarch64)
 2. **release** -- creates a GitHub Release with tarballs and checksums
-3. **floating-major promotion** -- after the workflow succeeds, moves the
-   floating `v4` tag forward so `@v4` action references resolve to the newest
-   4.x release
+3. **floating-major promotion** -- after the workflow succeeds, the release
+   skill runs `.claude/skills/release-agent-lint/scripts/promote-major-tag.sh`
+   locally to move the floating `v4` tag forward so `@v4` action references
+   resolve to the newest 4.x release; the script fails unless the remote tag
+   then peels to the release commit
 4. **local installation or upgrade** -- after publication, the release skill
-   tells the operator to run this command in a terminal, where interactive
-   `sudo` authorization is available:
+   tells the operator to run this command in their own terminal, without
+   `sudo`. The installer asks for a password only if the install directory
+   needs elevated permissions:
 
    ```bash
-   sudo .claude/skills/upgrade-agent-lint/scripts/upgrade-agent-lint.sh
+   .claude/skills/upgrade-agent-lint/scripts/upgrade-agent-lint.sh
    ```
