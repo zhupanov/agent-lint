@@ -30,7 +30,9 @@ output, because shell variables do not carry over between calls. Multi-step
 logic lives in `.claude/skills/release-agent-lint/scripts/`; each script
 validates its arguments, works on the macOS system bash 3.2, and prints
 `KEY=value` lines on success. Run the script itself rather than pasting its
-logic inline.
+logic inline. The scripts share argument and polling helpers from
+`.claude/skills/release-agent-lint/scripts/release-common.sh`, which they
+source; it is not a release step.
 
 ## 1. Guard and synchronize
 
