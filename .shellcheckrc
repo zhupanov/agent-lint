@@ -1,0 +1,4 @@
+# Follow `source`/`.` directives (equivalent to `shellcheck -x`), resolving
+# `# shellcheck source=...` paths relative to the sourcing script's directory.
+external-sources=true
+source-path=SCRIPTDIR

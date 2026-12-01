@@ -66,14 +66,15 @@ and caches it. Pass CLI flags via `args`:
 ### Install or upgrade on macOS
 
 Clone this repository, authenticate the GitHub CLI, and run the release
-installer from the repository root in a terminal:
+installer from the repository root in a terminal, without `sudo`:
 
 ```bash
-sudo .claude/skills/upgrade-agent-lint/scripts/upgrade-agent-lint.sh
+.claude/skills/upgrade-agent-lint/scripts/upgrade-agent-lint.sh
 ```
 
 The command downloads and verifies the latest published release before
-installing it to `/usr/local/bin/agent-lint`. Run the same command to upgrade.
+installing it to `/usr/local/bin/agent-lint`. It asks for your password only
+if that directory is not writable by you. Run the same command to upgrade.
 
 ### CLI
 
