@@ -33,27 +33,33 @@ pub fn init_git_repository(root: &std::path::Path) {
 }
 
 /// Return every Rust source file as a repository-`src/`-relative path and content.
-pub fn source_files() -> Vec<(String, String)> {
-    fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>, root: &std::path::Path) {
-        for entry in std::fs::read_dir(dir).expect("src dir") {
-            let path = entry.expect("src entry").path();
+pub fn source_files() -> Result<Vec<(String, String)>, String> {
+    fn walk(
+        dir: &std::path::Path,
+        out: &mut Vec<(String, String)>,
+        root: &std::path::Path,
+    ) -> Result<(), String> {
+        let failed = |path: &std::path::Path, error| format!("{}: {error}", path.display());
+        for entry in std::fs::read_dir(dir).map_err(|error| failed(dir, error))? {
+            let path = entry.map_err(|error| failed(dir, error))?.path();
             if path.is_dir() {
-                walk(&path, out, root);
+                walk(&path, out, root)?;
             } else if path.extension().is_some_and(|extension| extension == "rs") {
                 let relative = path.strip_prefix(root).expect("source under src root");
                 out.push((
                     relative.to_string_lossy().replace('\\', "/"),
-                    std::fs::read_to_string(&path).expect("source read"),
+                    std::fs::read_to_string(&path).map_err(|error| failed(&path, error))?,
                 ));
             }
         }
+        Ok(())
     }
 
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut files = Vec::new();
-    walk(&root, &mut files, &root);
+    walk(&root, &mut files, &root)?;
     files.sort();
-    files
+    Ok(files)
 }
 
 #[derive(Debug)]

@@ -27,3 +27,11 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", features = ["full", "visit"] }
 tempfile = "3"
 serial_test = "4"
+
+# Tests and self-lint compile many regular expressions. These four cost about
+# 4 s more in a clean build and save about 5 s of tests on a CI runner.
+[profile.dev.package]
+aho-corasick.opt-level = 2
+memchr.opt-level = 2
+regex-automata.opt-level = 2
+regex-syntax.opt-level = 2

@@ -450,6 +450,7 @@ mod tests {
     #[test]
     fn shallow_walk_call_sites_are_pinned() {
         let actual: std::collections::BTreeSet<_> = crate::test_helpers::source_files()
+            .unwrap()
             .into_iter()
             .filter_map(|(path, content)| content.contains("shallow_files").then_some(path))
             .collect();
