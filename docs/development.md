@@ -180,8 +180,8 @@ next merge.
 Triggered only by `workflow_dispatch`, normally by the repository-local
 `/release-agent-lint` skill after its version PR merges:
 
-1. **build** -- cross-compiles for Linux (x86_64, aarch64 musl) and macOS
-   (aarch64)
+1. **build** -- builds for Linux (x86_64, aarch64 musl) and macOS (aarch64),
+   each on its own architecture, and starts the packaged binary
 2. **release** -- creates a GitHub Release with tarballs and checksums
 3. **floating-major promotion** -- after the workflow succeeds, the release
    skill runs `.claude/skills/release-agent-lint/scripts/promote-major-tag.sh`
