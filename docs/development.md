@@ -157,13 +157,16 @@ to move hand-written checks into a different format.
 
 ### CI (`.github/workflows/ci.yaml`)
 
-Runs on pull requests to `main` and `workflow_dispatch`:
+Runs on pull requests to `main`, on every push to `main`, and on
+`workflow_dispatch`. Only the run on `main` saves caches; pull requests restore
+them. Repair a red run on `main` before the next merge.
 
 - **lint** -- pre-commit linters (shell, markdown, JSON, YAML, actionlint,
-  Rust fmt); clippy is skipped here and runs in build-and-test instead
-- **build-and-test** -- comprehensive Rust build, test/coverage, and Clippy
-  contract
-- **musl-build** -- cross-compilation check for `x86_64-unknown-linux-musl`
+  Rust fmt), then Clippy for all targets and features
+- **build-and-test** -- every Rust test, the conformance corpus included, once,
+  with the line-coverage floor
+- **musl-build** -- builds the static `x86_64-unknown-linux-musl` binary and
+  runs it
 - **self-lint** -- runs agent-lint against its own repo and validates
   `--list-scripts` output
 - **e2e-test** -- runs the latest published `zhupanov/agent-lint` GitHub
