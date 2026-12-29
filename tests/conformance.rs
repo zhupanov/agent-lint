@@ -3,6 +3,8 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -404,9 +406,70 @@ fn checked_in_conformance_corpus_matches_released_cli_contract() {
     let schema_validator =
         jsonschema::validator_for(&schema).expect("checked-in diagnostic schema compiles");
 
-    for case in cases {
-        run_case(&corpus, &case, &schema_validator);
-    }
+    let failures = run_cases(
+        &cases,
+        |case| case.name.clone(),
+        |case| run_case(&corpus, case, &schema_validator),
+    );
+    assert!(
+        failures.is_empty(),
+        "{} of {} cases failed:\n{}",
+        failures.len(),
+        cases.len(),
+        failures.join("\n")
+    );
+}
+
+/// Run every case on a few threads, and return the name and message of each one
+/// that failed, in the order of `cases`. One bad case never hides another.
+fn run_cases<T: Sync>(
+    cases: &[T],
+    name: impl Fn(&T) -> String + Sync,
+    run: impl Fn(&T) + Sync,
+) -> Vec<String> {
+    let workers = std::thread::available_parallelism()
+        .map_or(4, usize::from)
+        .min(8);
+    let next = AtomicUsize::new(0);
+    let failures = Mutex::new(BTreeMap::new());
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(case) = cases.get(index) else { break };
+                    let outcome =
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(case)));
+                    if let Err(panic) = outcome {
+                        let message = panic
+                            .downcast_ref::<String>()
+                            .cloned()
+                            .or_else(|| panic.downcast_ref::<&str>().map(ToString::to_string))
+                            .unwrap_or_else(|| "panicked without a message".to_owned());
+                        let failure = format!("{}: {message}", name(case));
+                        failures.lock().unwrap().insert(index, failure);
+                    }
+                }
+            });
+        }
+    });
+    failures.into_inner().unwrap().into_values().collect()
+}
+
+#[test]
+fn every_failing_case_is_reported_in_order() {
+    let ran = AtomicUsize::new(0);
+    let cases: Vec<usize> = (0..40).collect();
+    let failures = run_cases(
+        &cases,
+        |case| format!("case-{case}"),
+        |case| {
+            ran.fetch_add(1, Ordering::Relaxed);
+            assert!(case % 20 != 3, "bad");
+        },
+    );
+    assert_eq!(ran.into_inner(), 40);
+    assert_eq!(failures, ["case-3: bad", "case-23: bad"]);
 }
 
 #[test]
