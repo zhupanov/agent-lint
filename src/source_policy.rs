@@ -8,6 +8,7 @@ use proc_macro2::Span;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Item, ItemMod, Meta, UseTree};
@@ -218,12 +219,15 @@ impl Finding {
 fn load_production_modules(root: &Path) -> Result<Vec<SourceModule>, String> {
     let mut modules = Vec::new();
     let mut visited = HashSet::new();
-    let shared_sources = (root == Path::new(env!("CARGO_MANIFEST_DIR"))).then(|| {
-        crate::test_helpers::source_files()
+    let shared_sources = if root == Path::new(env!("CARGO_MANIFEST_DIR")) {
+        let sources = crate::test_helpers::source_files()?
             .into_iter()
             .map(|(path, source)| (root.join("src").join(path), source))
-            .collect::<HashMap<_, _>>()
-    });
+            .collect::<HashMap<_, _>>();
+        Some(sources)
+    } else {
+        None
+    };
     load_module_file(
         root,
         &root.join("src/main.rs"),
@@ -728,15 +732,30 @@ fn peer_edges(source: &SourceModule) -> BTreeMap<(String, String), PeerEdge> {
     collector.edges
 }
 
-fn validator_peer_edges(root: &Path) -> Result<BTreeMap<(String, String), PeerEdge>, String> {
-    let mut edges = BTreeMap::new();
-    for source in load_production_modules(root)? {
+/// What the production modules of this repository contain, derived from one
+/// parse. Parsed syntax can't be shared between test threads; these can.
+struct ProductionAnalysis {
+    findings: BTreeSet<Finding>,
+    peer_edges: BTreeMap<(String, String), PeerEdge>,
+}
+
+static PRODUCTION: LazyLock<Result<ProductionAnalysis, String>> = LazyLock::new(|| {
+    let mut analysis = ProductionAnalysis {
+        findings: BTreeSet::new(),
+        peer_edges: BTreeMap::new(),
+    };
+    for source in load_production_modules(Path::new(env!("CARGO_MANIFEST_DIR")))? {
+        analysis.findings.extend(inspect_module(&source));
         for (key, edge) in peer_edges(&source) {
-            edges.entry(key).or_insert(edge);
+            analysis.peer_edges.entry(key).or_insert(edge);
         }
     }
-    Ok(edges)
-}
+    Ok(analysis)
+});
+
+/// Every test-side function of this repository, from one parse.
+static CWD_FUNCTIONS: LazyLock<Result<Vec<CwdFunction>, String>> =
+    LazyLock::new(|| cwd_inventory(Path::new(env!("CARGO_MANIFEST_DIR"))));
 
 fn inventory_errors(edges: &BTreeMap<(String, String), PeerEdge>) -> Vec<String> {
     inventory_errors_for(edges, VALIDATOR_PRIMITIVES, ALLOWED_VALIDATOR_PEER_EDGES)
@@ -1015,14 +1034,6 @@ fn inspect_module(source: &SourceModule) -> BTreeSet<Finding> {
     visitor.module.clone_from(&source.module);
     visitor.visit_file(&source.syntax);
     visitor.findings
-}
-
-fn inspect_tree(root: &Path) -> Result<BTreeSet<Finding>, String> {
-    let mut findings = BTreeSet::new();
-    for source in load_production_modules(root)? {
-        findings.extend(inspect_module(&source));
-    }
-    Ok(findings)
 }
 
 const UNREACHABLE_CWD_HELPERS: &[(&str, &str)] = &[];
@@ -1743,8 +1754,8 @@ fn cwd_fixture(source: &str) -> Vec<CwdFunction> {
 
 #[test]
 fn process_global_test_state_is_guarded_and_serialized() {
-    let functions = cwd_inventory(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
-    let failures = cwd_findings(&functions);
+    let functions = CWD_FUNCTIONS.as_ref().unwrap();
+    let failures = cwd_findings(functions);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -1846,13 +1857,13 @@ fn cwd_policy_loader_includes_external_test_modules() {
 
 #[test]
 fn cwd_guard_drop_restoration_is_the_only_test_helper_exception() {
-    let functions = cwd_inventory(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let functions = CWD_FUNCTIONS.as_ref().unwrap();
     let drop = functions
         .iter()
         .find(|function| function.identity == "src/test_helpers.rs::test_helpers::CwdGuard::drop")
         .expect("CwdGuard::drop inventory entry");
     assert_eq!(drop.mutations.len(), 1);
-    let findings = cwd_findings(&functions);
+    let findings = cwd_findings(functions);
     assert!(findings.is_empty(), "{findings:#?}");
 }
 
@@ -1878,7 +1889,7 @@ fn production_validators_do_not_control_process_or_mutate_files() {
             "I/O Write exception {path} needs a reason"
         );
     }
-    let findings = inspect_tree(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let findings = &PRODUCTION.as_ref().unwrap().findings;
     let failures = findings
         .iter()
         .filter(|finding| finding.kind == "validator-purity")
@@ -1889,7 +1900,7 @@ fn production_validators_do_not_control_process_or_mutate_files() {
 
 #[test]
 fn walkdir_is_owned_only_by_shared_traversal() {
-    let findings = inspect_tree(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let findings = &PRODUCTION.as_ref().unwrap().findings;
     let failures = findings
         .iter()
         .filter(|finding| finding.kind == "traversal-ownership")
@@ -1900,8 +1911,7 @@ fn walkdir_is_owned_only_by_shared_traversal() {
 
 #[test]
 fn validator_peer_dependencies_match_the_reasoned_inventory() {
-    let edges = validator_peer_edges(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
-    let errors = inventory_errors(&edges);
+    let errors = inventory_errors(&PRODUCTION.as_ref().unwrap().peer_edges);
     assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
 

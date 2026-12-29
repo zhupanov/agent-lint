@@ -472,7 +472,7 @@ mod tests {
         ];
         const IMPORTED_NAMES: &[&str] = &["get_field", "get_field_state", "field_exists"];
 
-        for (path, content) in crate::test_helpers::source_files() {
+        for (path, content) in crate::test_helpers::source_files().unwrap() {
             for token in QUALIFIED_TOKENS {
                 if content.contains(token) {
                     assert!(
