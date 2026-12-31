@@ -1,0 +1,107 @@
+name: CodeQL
+
+# GitHub's code scanning of main. The Rust scan takes about 6 minutes, so no pull
+# request waits for it. A merge doesn't stop a scan that runs. Of the merges that
+# wait, GitHub keeps the newest, whose tree holds what the others changed.
+on:
+  push:
+    branches:
+      - main
+  # New versions of the queries find new faults in old code.
+  schedule:
+    - cron: "17 6 * * 1"
+
+concurrency:
+  group: codeql-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To hand the results to code scanning.
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, rust]
+    env:
+      # Reads the Rust code as it ships, without `cfg(test)`. The tests hold made-up
+      # secrets, and each one in an assertion's message would be an alert.
+      CODEQL_EXTRACTOR_RUST_OPTION_CARGO_CFG_OVERRIDES: "-test"
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      # Without `queries` it is the default suite.
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+          wait-for-processing: true
+
+  # A scan with findings is green, so this job turns the run red. It stays red with
+  # each merge until the alert is fixed or dismissed.
+  alerts:
+    name: No open alert
+    needs: analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      security-events: read
+    steps:
+      - name: Refuse an open alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The log is public and an alert is not. So it names an alert's number and
+        # link alone, and no message of gh or jq.
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/code-scanning"
+          main="ref=refs/heads/main&per_page=100"
+
+          # Prints the rows of all pages as one list.
+          rows() {
+            gh api --paginate "$api/$1" 2>/dev/null \
+              | jq -es 'if length > 0 and all(.[]; type == "array") then add else error("no list") end' 2>/dev/null
+          }
+
+          # Alerts are only as new as the newest analysis that GitHub has processed. A
+          # failed read is tried again as well: only a whole answer lets the job go on.
+          scanned=false
+          for try in 1 2 3 4 5 6 7 8; do
+            if rows "analyses?$main" > "$RUNNER_TEMP/analyses" \
+              && jq -e --arg sha "$GITHUB_SHA" '
+                [.[] | select(.tool.name == "CodeQL" and .commit_sha == $sha and .error == "") | .category]
+                | all(("/language:actions", "/language:rust") as $wanted | index([$wanted]); . != null)
+              ' "$RUNNER_TEMP/analyses" > /dev/null 2>&1; then
+              scanned=true
+              break
+            fi
+            echo "try $try: the analyses of this commit are not all there"
+            sleep 15
+          done
+          if [ "$scanned" != true ]; then
+            echo "::error::GitHub doesn't show a finished analysis of both languages for this commit"
+            exit 1
+          fi
+
+          if ! rows "alerts?state=open&$main" > "$RUNNER_TEMP/alerts" \
+            || ! numbers=$(jq -er 'map(.number | if type == "number" then tostring else error("no number") end) | join(" ")' "$RUNNER_TEMP/alerts" 2>/dev/null); then
+            echo "::error::the open alerts could not be read"
+            exit 1
+          fi
+          for number in $numbers; do
+            echo "::error::open alert $number: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/security/code-scanning/$number"
+          done
+          [ -z "$numbers" ] || exit 1
+          echo "no alert is open"

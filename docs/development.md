@@ -181,6 +181,18 @@ test can still hide later ones.
   as both end-to-end validation and a reference model for users adding CI
   (workflow pins may lag the in-tree package version during unreleased majors)
 
+### CodeQL (`.github/workflows/codeql.yaml`)
+
+Scans `main` after a merge and once a week. The Rust scan takes about
+6 minutes, so pull requests don't run it. When merges follow each other
+quickly, only the newest one that waits is scanned; it holds the others.
+
+- **analyze** -- CodeQL's default queries for Rust and for the workflows. Rust
+  is read without `cfg(test)`: tests hold made-up secrets, which CodeQL
+  reports as leaks. A fault in such code is therefore not found.
+- **alerts** -- fails while any alert is open on `main`. Repair the code, or
+  let a maintainer dismiss a false alarm; the next run is then green.
+
 ### Release (`.github/workflows/release.yml`)
 
 Triggered only by `workflow_dispatch`, normally by the repository-local
