@@ -163,14 +163,15 @@ Runs on pull requests to `main`, on every push to `main`, and on
 requests and manual runs restore them. Repair a red run on `main` before the
 next merge.
 
-In each job, every check runs even when an earlier one failed, so one run names
-every independent failure. Only a failed set-up skips them. A compile error, or
-the first fault inside one script test, can still hide later ones.
+Every check runs even when an earlier one of its job failed, so one run names
+every independent failure. Only a failed set-up skips them. A compile error, a
+conformance corpus that isn't admitted, or the first fault inside one script
+test can still hide later ones.
 
 - **lint** -- script tests, pre-commit linters (shell, markdown, JSON, YAML, actionlint,
   Rust fmt), then Clippy for all targets and features
 - **build-and-test** -- every Rust test, the conformance corpus included, once,
-  with the line-coverage floor
+  with the line-coverage floor, then the tests of the two version-bump scripts
 - **musl-build** -- builds the static `x86_64-unknown-linux-musl` binary and
   runs it
 - **self-lint** -- runs agent-lint against its own repo and validates

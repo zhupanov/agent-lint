@@ -24,8 +24,8 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
 
-# In each job the step `ready` ends the set-up. Every check after it runs even when
-# an earlier one failed, so that one run names every failure.
+# In a job with several checks the step `ready` ends the set-up. Every check after it
+# runs even when an earlier one failed, so that one run names every failure.
 jobs:
   lint:
     runs-on: ubuntu-latest
