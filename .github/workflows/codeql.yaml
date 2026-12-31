@@ -75,13 +75,14 @@ jobs:
               | jq -es 'if length > 0 and all(.[]; type == "array") then add else error("no list") end' 2>/dev/null
           }
 
-          # Alerts are only as new as the newest analysis that GitHub has processed.
+          # Alerts are only as new as the newest analysis that GitHub has processed. A
+          # failed read is tried again as well: only a whole answer lets the job go on.
           scanned=false
           for try in 1 2 3 4 5 6 7 8; do
             if rows "analyses?$main" > "$RUNNER_TEMP/analyses" \
               && jq -e --arg sha "$GITHUB_SHA" '
-                [.[] | select(.commit_sha == $sha and .error == "") | .category]
-                | contains(["/language:actions"]) and contains(["/language:rust"])
+                [.[] | select(.tool.name == "CodeQL" and .commit_sha == $sha and .error == "") | .category]
+                | all(("/language:actions", "/language:rust") as $wanted | index([$wanted]); . != null)
               ' "$RUNNER_TEMP/analyses" > /dev/null 2>&1; then
               scanned=true
               break
