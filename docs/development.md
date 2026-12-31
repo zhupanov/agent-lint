@@ -23,7 +23,8 @@ make setup   # runs: pre-commit install
 
 | Target | Command | Description |
 | --- | --- | --- |
-| `make lint` | `pre-commit run --all-files` | Explicit full-repository pre-commit check |
+| `make lint` | `script-tests`, then `pre-commit run --all-files` | Script tests and full-repository pre-commit check |
+| `make script-tests` | the four `test-*` targets | Four script tests; with `make -k` all run even after one failed |
 | `make rust-check` | `bash scripts/rust-check.sh` | Run changed-target Rust Clippy validation |
 | `make fmt` | `cargo fmt -- --check` | Check Rust formatting |
 | `make shellcheck` | `pre-commit run shellcheck --all-files` | Run ShellCheck on shell scripts |
@@ -162,7 +163,11 @@ Runs on pull requests to `main`, on every push to `main`, and on
 requests and manual runs restore them. Repair a red run on `main` before the
 next merge.
 
-- **lint** -- pre-commit linters (shell, markdown, JSON, YAML, actionlint,
+In each job, every check runs even when an earlier one failed, so one run names
+every independent failure. Only a failed set-up skips them. A compile error, or
+the first fault inside one script test, can still hide later ones.
+
+- **lint** -- script tests, pre-commit linters (shell, markdown, JSON, YAML, actionlint,
   Rust fmt), then Clippy for all targets and features
 - **build-and-test** -- every Rust test, the conformance corpus included, once,
   with the line-coverage floor

@@ -24,6 +24,8 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
 
+# In each job the step `ready` ends the set-up. Every check after it runs even when
+# an earlier one failed, so that one run names every failure.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -59,15 +61,21 @@ jobs:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - name: Install pre-commit
+        id: ready
         run: pip install pre-commit==4.7.0
 
+      - name: Script tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: make -k script-tests
+
       - name: Run all linters
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         env:
           SKIP: cargo-clippy
-        run: make lint
+        run: pre-commit run --all-files
 
       - name: Clippy
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
 
       - uses: actions/cache/save@v4
@@ -90,14 +98,18 @@ jobs:
           key: llvm-cov-0.9.2
           cache-bin: false
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+      - id: ready
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-llvm-cov@0.9.2
       - name: Test and enforce line coverage
-        run: cargo llvm-cov --locked --workspace --all-features --no-cfg-coverage --fail-under-lines 96
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: cargo llvm-cov --locked --workspace --all-features --no-cfg-coverage --no-fail-fast --fail-under-lines 96
       - name: Test version-bump classifier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: scripts/test-classify-bump.sh
       - name: Test version-bump apply script
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: scripts/test-apply-bump.sh
 
   self-lint:
@@ -107,17 +119,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install --no-self-update
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - id: ready
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-bin: false
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       - name: Self-lint
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: cargo run -- .
       - name: Self-lint (pedantic)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: cargo run -- --pedantic .
       - name: Self-lint (all)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: cargo run -- --all .
       - name: Validate --list-scripts
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
           scripts=$(cargo run -- --list-scripts .)
           echo "$scripts"
@@ -132,19 +149,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - id: ready
+        uses: actions/checkout@v4
       - name: Agent Lint (default)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         uses: zhupanov/agent-lint@v4
         with:
           version: "4.0.9"
           path: "."
       - name: Agent Lint (pedantic)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         uses: zhupanov/agent-lint@v4
         with:
           version: "4.0.9"
           path: "."
           pedantic: "true"
       - name: Agent Lint (all)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         uses: zhupanov/agent-lint@v4
         with:
           version: "4.0.9"
