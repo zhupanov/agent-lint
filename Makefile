@@ -1,7 +1,10 @@
-.PHONY: lint shellcheck shellcheck-skills markdownlint jsonlint actionlint rust-check fmt setup test-check-bump-version test-release-agent-lint test-rust-check test-upgrade-agent-lint
+.PHONY: lint script-tests shellcheck shellcheck-skills markdownlint jsonlint actionlint rust-check fmt setup test-check-bump-version test-release-agent-lint test-rust-check test-upgrade-agent-lint
 
-lint: test-check-bump-version test-release-agent-lint test-rust-check test-upgrade-agent-lint
+lint: script-tests
 	pre-commit run --all-files
+
+# `make -k script-tests` runs all of them, even after one failed.
+script-tests: test-check-bump-version test-release-agent-lint test-rust-check test-upgrade-agent-lint
 
 test-check-bump-version:
 	bash scripts/test-check-bump-version.sh
